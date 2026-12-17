@@ -1,0 +1,5661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Astral Edge — 2.5D Swordsman Bossfight</title>
+  <style>
+/* Astral Edge — Crisp Mobile-First Action-RPG UI & Responsive Touch Layout */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #060812;
+  color: #f8fafc;
+  font-family: "Rajdhani", "Segoe UI", system-ui, -apple-system, sans-serif;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+#game-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  padding: env(safe-area-inset-top, 10px) env(safe-area-inset-right, 12px) env(safe-area-inset-bottom, 12px) env(safe-area-inset-left, 12px);
+}
+
+/* Top Boss Health & Guard Break Bar */
+.boss-bar-wrap {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 12px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 96px));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.boss-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.boss-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#boss-name {
+  font-size: clamp(12px, 2.4vw, 15px);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #f8fafc;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#boss-phase-badge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+  flex-shrink: 0;
+}
+
+#boss-phase-badge.enraged {
+  background: rgba(244, 63, 94, 0.25);
+  border-color: rgba(251, 113, 133, 0.7);
+  color: #fda4af;
+}
+
+#boss-phase-badge.broken {
+  background: rgba(250, 204, 21, 0.28);
+  border-color: #fde047;
+  color: #fef08a;
+}
+
+#boss-hp-text {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+.boss-hp-track {
+  position: relative;
+  height: 11px;
+  background: rgba(10, 14, 28, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+#boss-hp-lag {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: rgba(254, 240, 138, 0.75);
+}
+
+#boss-hp-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: linear-gradient(90deg, #e11d48 0%, #f97316 55%, #fbbf24 100%);
+  box-shadow: 0 0 12px rgba(249, 115, 22, 0.6);
+}
+
+.boss-stagger-track {
+  height: 4px;
+  background: rgba(15, 23, 42, 0.78);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+#boss-stagger-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #38bdf8, #e0f2fe);
+  transition: width 0.08s linear;
+}
+
+#boss-stagger-fill.broken {
+  background: #fde047;
+  box-shadow: 0 0 10px #fde047;
+}
+
+/* Top-Right Sound Toggle & Combo Counter */
+.top-right-tools {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 12px));
+  right: max(12px, env(safe-area-inset-right, 12px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.tool-btn-row {
+  display: flex;
+  gap: 6px;
+}
+
+#btn-mute,
+#btn-pause {
+  pointer-events: auto;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+#btn-mute:active,
+#btn-pause:active {
+  transform: scale(0.94);
+}
+
+#combo-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  opacity: 0;
+  transform: translateX(14px) scale(0.92);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+#combo-box.visible {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+}
+
+#combo-rank {
+  font-size: clamp(28px, 6vw, 44px);
+  font-weight: 900;
+  line-height: 0.9;
+  font-style: italic;
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.85);
+}
+
+.combo-sub {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #e2e8f0;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+
+/* Player Vital Bars (Bottom-Center / Left-above-stick on narrow phone) */
+.player-vitals {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(260px, 44vw);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.buff-pills {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  min-height: 18px;
+  flex-wrap: wrap;
+}
+
+.buff-pill {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.85);
+}
+
+.buff-pill.electro {
+  color: #e9d5ff;
+  border: 1px solid #c084fc;
+  box-shadow: 0 0 10px rgba(192, 132, 252, 0.45);
+}
+
+.buff-pill.dodge {
+  color: #fef08a;
+  border: 1px solid #fde047;
+  box-shadow: 0 0 10px rgba(253, 224, 71, 0.45);
+}
+
+.vital-row {
+  position: relative;
+  height: 14px;
+  background: rgba(10, 14, 28, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+#player-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #059669, #34d399);
+  transition: width 0.12s ease;
+}
+
+#player-hp-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.ult-row {
+  height: 6px;
+  background: rgba(10, 14, 28, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+#ult-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #38bdf8, #a78bfa, #fde047);
+  transition: width 0.1s linear;
+}
+
+/* Mobile Floating Left Joystick Zone */
+#joy-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 44vw;
+  height: 54vh;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+#joy-base {
+  position: fixed;
+  left: max(76px, calc(env(safe-area-inset-left, 14px) + 64px));
+  bottom: max(78px, calc(env(safe-area-inset-bottom, 14px) + 64px));
+  width: 112px;
+  height: 112px;
+  margin-left: -56px;
+  margin-top: -56px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.38);
+  border: 2px solid rgba(125, 211, 252, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0.58;
+  transition: opacity 0.15s ease;
+}
+
+#joy-base.active {
+  bottom: auto;
+  opacity: 0.95;
+  border-color: rgba(103, 232, 249, 0.85);
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+}
+
+#joy-knob {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e0f2fe, #38bdf8);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
+}
+
+/* Ergonomic Right-Thumb Action-RPG Arc (Genshin / PGR Mobile Style!) */
+.action-cluster {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right, 16px));
+  bottom: max(18px, env(safe-area-inset-bottom, 18px));
+  width: 214px;
+  height: 204px;
+  pointer-events: none;
+}
+
+.act-btn {
+  position: absolute;
+  pointer-events: auto;
+  border-radius: 50%;
+  border: 2px solid rgba(186, 230, 253, 0.48);
+  background: radial-gradient(circle at 32% 28%, rgba(30, 41, 59, 0.92), rgba(10, 15, 30, 0.94));
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  transition: transform 0.08s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.act-btn.pressed {
+  transform: scale(0.9);
+  border-color: #ffffff;
+}
+
+.act-btn.cooling {
+  opacity: 0.62;
+  filter: saturate(0.45);
+}
+
+.act-btn.locked {
+  opacity: 0.55;
+}
+
+.act-btn.ready-glow {
+  border-color: #fde047;
+  box-shadow: 0 0 22px rgba(253, 224, 71, 0.65);
+}
+
+.act-btn.recast {
+  border-color: #e879f9;
+  box-shadow: 0 0 22px rgba(217, 70, 239, 0.78);
+}
+
+.act-btn .key-hint {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #94a3b8;
+}
+
+.act-btn .btn-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.05;
+}
+
+.act-btn .btn-sub {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0.78;
+}
+
+.cd-mask {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(5, 8, 18, 0.74);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.cd-mask.show {
+  display: flex;
+}
+
+/* Primary Attack — large bottom-right thumb natural */
+#btn-atk {
+  width: 82px;
+  height: 82px;
+  right: 4px;
+  bottom: 4px;
+  border-color: rgba(56, 189, 248, 0.78);
+  background: radial-gradient(circle at 30% 25%, rgba(14, 116, 144, 0.85), rgba(15, 23, 42, 0.94));
+}
+
+#btn-atk .btn-label {
+  font-size: 14px;
+}
+
+/* Dash — immediately left of Attack */
+#btn-dash {
+  width: 60px;
+  height: 60px;
+  right: 98px;
+  bottom: 8px;
+  border-color: rgba(103, 232, 249, 0.65);
+}
+
+/* Skill 1 (Stellar Blink) — lower-left arc above Dash */
+#btn-s1 {
+  width: 62px;
+  height: 62px;
+  right: 146px;
+  bottom: 72px;
+  border-color: rgba(192, 132, 252, 0.78);
+}
+
+/* Skill 2 (Starburst Waltz) — upper-left diagonal of Attack */
+#btn-s2 {
+  width: 62px;
+  height: 62px;
+  right: 88px;
+  bottom: 126px;
+  border-color: rgba(56, 189, 248, 0.82);
+}
+
+/* Skill 3 (Starward Eclipse Ult) — directly above Attack */
+#btn-s3 {
+  width: 66px;
+  height: 66px;
+  right: 12px;
+  bottom: 112px;
+  border-color: rgba(251, 191, 36, 0.85);
+}
+
+/* Desktop hint bar (tucked cleanly at top-left only on wide viewports, never touching boss bar) */
+.desktop-hint {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(203, 213, 225, 0.78);
+  letter-spacing: 0.04em;
+  background: rgba(10, 14, 28, 0.62);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  padding: 5px 10px;
+  border-radius: 6px;
+}
+
+@media (max-width: 960px) {
+  .desktop-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .boss-bar-wrap {
+    top: max(42px, calc(env(safe-area-inset-top, 10px) + 34px));
+    width: calc(100vw - 28px);
+  }
+  #combo-box {
+    margin-top: 62px;
+  }
+  .act-btn .key-hint {
+    display: none;
+  }
+  .player-vitals {
+    bottom: auto;
+    top: max(92px, calc(env(safe-area-inset-top, 10px) + 84px));
+    left: 14px;
+    transform: none;
+    width: min(176px, 46vw);
+  }
+  .action-cluster {
+    transform: scale(0.92);
+    transform-origin: bottom right;
+  }
+}
+
+@media (max-width: 440px) {
+  .action-cluster {
+    transform: scale(0.84);
+  }
+  #joy-base {
+    width: 98px;
+    height: 98px;
+    margin-left: -49px;
+    margin-top: -49px;
+  }
+}
+
+/* Gameplay Loop Modals (Title, Blessing Draft, Pause, Victory, Defeat) */
+#overlay {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 8, 18, 0.72);
+  backdrop-filter: blur(6px);
+  z-index: 30;
+  pointer-events: auto;
+  padding: 16px;
+}
+
+#overlay.show {
+  display: flex;
+}
+
+.modal-card {
+  width: min(500px, 100%);
+  background: linear-gradient(165deg, rgba(22, 31, 52, 0.96), rgba(10, 15, 29, 0.98));
+  border: 1px solid rgba(148, 197, 255, 0.28);
+  border-radius: 14px;
+  padding: 22px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.modal-card.compact {
+  width: min(340px, 100%);
+}
+
+.modal-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: #7dd3fc;
+}
+
+.modal-eyebrow.gold {
+  color: #fde047;
+}
+
+.modal-eyebrow.crimson {
+  color: #fb7185;
+}
+
+.modal-title {
+  font-size: clamp(30px, 7vw, 44px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow: 0 0 24px rgba(56, 189, 248, 0.45);
+}
+
+.modal-title.small {
+  font-size: clamp(22px, 5.5vw, 30px);
+}
+
+.modal-sub {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #cbd5e1;
+  max-width: 400px;
+}
+
+.skill-preview-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin: 2px 0;
+}
+
+.sp-chip {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sp-chip b {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.sp-chip.s1 b { color: #d8b4fe; }
+.sp-chip.s2 b { color: #7dd3fc; }
+.sp-chip.s3 b { color: #fde047; }
+
+.sp-chip span {
+  font-size: 10px;
+  line-height: 1.25;
+  color: #94a3b8;
+}
+
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+  background: rgba(8, 12, 24, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 8px;
+  padding: 10px 8px;
+}
+
+.stat-strip div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-strip span {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #94a3b8;
+}
+
+.stat-strip b {
+  font-size: 17px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.blessing-prompt {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
+
+.blessing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.blessing-card {
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid color-mix(in srgb, var(--bcol) 55%, transparent);
+  border-radius: 10px;
+  padding: 10px 8px;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.blessing-card:hover,
+.blessing-card:active {
+  transform: translateY(-2px);
+  background: rgba(30, 41, 59, 0.96);
+  border-color: var(--bcol);
+}
+
+.bl-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--bcol);
+}
+
+.bl-title {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.bl-desc {
+  font-size: 10px;
+  line-height: 1.3;
+  color: #94a3b8;
+}
+
+.modal-btn-row {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  justify-content: center;
+}
+
+.modal-cta {
+  padding: 12px 24px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.modal-cta:active {
+  transform: scale(0.95);
+}
+
+.modal-cta.primary {
+  background: linear-gradient(135deg, #0284c7, #38bdf8);
+  color: #06101f;
+  box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+}
+
+.modal-cta.ghost {
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+}
+
+.modal-footnote {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: #64748b;
+}
+
+@media (max-width: 520px) {
+  .skill-preview-row,
+  .blessing-grid {
+    grid-template-columns: 1fr;
+  }
+  .modal-card {
+    padding: 16px 14px;
+    gap: 10px;
+  }
+}
+
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="hud">
+    <div class="desktop-hint">WASD Move · LMB/Space Slash · Shift Dash · Q Blink · E Starburst · R Eclipse</div>
+
+    <div class="boss-bar-wrap">
+      <div class="boss-header">
+        <div class="boss-title-row">
+          <span id="boss-name">AURELIUS, ECLIPSE SENTINEL</span>
+          <span id="boss-phase-badge">PHASE I</span>
+        </div>
+        <span id="boss-hp-text">2400 / 2400</span>
+      </div>
+      <div class="boss-hp-track">
+        <div id="boss-hp-lag"></div>
+        <div id="boss-hp-fill"></div>
+      </div>
+      <div class="boss-stagger-track">
+        <div id="boss-stagger-fill"></div>
+      </div>
+    </div>
+
+    <div class="top-right-tools">
+      <div class="tool-btn-row">
+        <button id="btn-pause" type="button">PAUSE</button>
+        <button id="btn-mute" type="button">SFX ON</button>
+      </div>
+      <div id="combo-box">
+        <div id="combo-rank">S</div>
+        <div class="combo-sub"><span id="combo-num">0</span> HIT</div>
+      </div>
+    </div>
+
+    <div class="player-vitals">
+      <div id="buff-pills" class="buff-pills"></div>
+      <div class="vital-row">
+        <div id="player-hp-fill"></div>
+        <span id="player-hp-text">100 / 100</span>
+      </div>
+      <div class="ult-row">
+        <div id="ult-fill"></div>
+      </div>
+    </div>
+
+    <div id="joy-zone">
+      <div id="joy-base">
+        <div id="joy-knob"></div>
+      </div>
+    </div>
+
+    <div class="action-cluster">
+      <button id="btn-s1" class="act-btn" type="button" aria-label="Skill 1 Stellar Blink">
+        <span class="key-hint">Q</span>
+        <span class="btn-label">BLINK</span>
+        <span id="s1-sub" class="btn-sub">MARK</span>
+        <span id="cd-s1" class="cd-mask"></span>
+      </button>
+      <button id="btn-s2" class="act-btn" type="button" aria-label="Skill 2 Starburst Waltz">
+        <span class="key-hint">E</span>
+        <span class="btn-label">BURST</span>
+        <span class="btn-sub">FLURRY</span>
+        <span id="cd-s2" class="cd-mask"></span>
+      </button>
+      <button id="btn-s3" class="act-btn" type="button" aria-label="Skill 3 Starward Eclipse">
+        <span class="key-hint">R</span>
+        <span class="btn-label">ECLIPSE</span>
+        <span class="btn-sub">ULT</span>
+        <span id="cd-s3" class="cd-mask"></span>
+      </button>
+      <button id="btn-dash" class="act-btn" type="button" aria-label="Dash">
+        <span class="key-hint">⇧</span>
+        <span class="btn-label">DASH</span>
+        <span id="cd-dash" class="cd-mask"></span>
+      </button>
+      <button id="btn-atk" class="act-btn" type="button" aria-label="Slash">
+        <span class="key-hint">␣</span>
+        <span class="btn-label">SLASH</span>
+        <span class="btn-sub">COMBO</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="overlay"></div>
+
+  <script>
+/* === math.js === */
+(() => {
+// 2.5D Projection, Vector Math, Easing & Arena Geometry Helpers
+const AE = (window.AE = window.AE || {});
+
+AE.ISO_Y = 0.72; // 2.5D top-down foreshortening factor
+AE.ARENA_RADIUS = 470; // Octagonal shrine outer playable radius
+
+AE.clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+AE.lerp = (a, b, t) => a + (b - a) * t;
+AE.dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
+AE.angleTo = (x1, y1, x2, y2) => Math.atan2(y2 - y1, x2 - x1);
+AE.rand = (lo, hi) => lo + Math.random() * (hi - lo);
+AE.randInt = (lo, hi) => Math.floor(AE.rand(lo, hi + 1));
+
+AE.wrapAngle = (a) => {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+};
+
+AE.lerpAngle = (a, b, t) => a + AE.wrapAngle(b - a) * t;
+
+AE.easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+AE.easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+AE.easeInCubic = (t) => t * t * t;
+AE.easeInOutQuart = (t) =>
+  t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+AE.easeOutBack = (t) => {
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+};
+
+// Octagon signed distance clamp: keeps entities cleanly inside the 8-sided sky shrine
+AE.clampToArena = (x, y, margin = 26) => {
+  const r = AE.ARENA_RADIUS - margin;
+  // An octagon is bounded by |x| <= r, |y| <= r, and (|x| + |y|) / sqrt(2) <= r
+  const invSqrt2 = Math.SQRT1_2;
+  let nx = x;
+  let ny = y;
+  if (nx > r) nx = r;
+  if (nx < -r) nx = -r;
+  if (ny > r) ny = r;
+  if (ny < -r) ny = -r;
+  const diag = (Math.abs(nx) + Math.abs(ny)) * invSqrt2;
+  if (diag > r) {
+    const excess = (diag - r) * invSqrt2;
+    nx -= Math.sign(nx) * excess;
+    ny -= Math.sign(ny) * excess;
+  }
+  return { x: nx, y: ny };
+};
+
+// Project world (x, y, z) to screen (sx, sy) using camera state
+AE.project = (x, y, z, cam, vw, vh) => {
+  const dx = x - cam.x;
+  const dy = y - cam.y;
+  return {
+    x: vw * 0.5 + (dx + cam.shakeX) * cam.zoom,
+    y: vh * 0.52 + (dy * AE.ISO_Y - z + cam.shakeY) * cam.zoom,
+  };
+};
+
+// Generate vertices of a regular octagon rotated by 22.5 deg (flat top/bottom/sides)
+AE.octagonPoints = (radius) => {
+  const pts = [];
+  const step = Math.PI / 4;
+  const start = Math.PI / 8;
+  const cornerR = radius / Math.cos(Math.PI / 8);
+  for (let i = 0; i < 8; i++) {
+    const a = start + i * step;
+    pts.push({ x: Math.cos(a) * cornerR, y: Math.sin(a) * cornerR });
+  }
+  return pts;
+};
+
+})();
+
+/* === audio.js === */
+(() => {
+// Synthesized Web Audio SFX Engine (Zero external assets, crisp anime swordplay foley)
+const AE = (window.AE = window.AE || {});
+
+AE.Audio = {
+  ctx: null,
+  muted: false,
+  noiseBuf: null,
+
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      // Pre-build 0.6s white noise buffer for blade whooshes & lightning crackles
+      const len = Math.floor(this.ctx.sampleRate * 0.6);
+      this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  },
+
+  toggleMute() {
+    this.muted = !this.muted;
+    return this.muted;
+  },
+
+  _ready() {
+    return !this.muted && this.ctx && this.ctx.state === 'running';
+  },
+
+  slash(pitch = 1.0, heavy = false) {
+    if (!this._ready()) return;
+    const t = this.ctx.currentTime;
+    // Air slice filtered noise
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.setValueAtTime((heavy ? 1400 : 2100) * pitch, t);
+    filt.frequency.exponentialRampToValueAtTime((heavy ? 280 : 480) * pitch, t + (heavy ? 0.18 : 0.11));
+    filt.Q.value = heavy ? 1.8 : 2.6;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(heavy ? 0.22 : 0.14, t + 0.014);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + (heavy ? 0.19 : 0.12));
+
+    src.connect(filt).connect(gain).connect(this.ctx.destination);
+    src.start(t);
+    src.stop(t + 0.22);
+
+    // Metallic blade glint harmonic
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime((heavy ? 760 : 1120) * pitch, t);
+    osc.frequency.exponentialRampToValueAtTime(220 * pitch, t + 0.09);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(heavy ? 0.09 : 0.05, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    osc.connect(og).connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.11);
+  },
+
+  hit(crit = false, pitch = 1.0) {
+    if (!this._ready()) return;
+    const t = this.ctx.currentTime;
+    // Punch body thump
+    const osc = this.ctx.createOscillator();
+    osc.type = crit ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime((crit ? 260 : 190) * pitch, t);
+    osc.frequency.exponentialRampToValueAtTime(48, t + 0.09);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(crit ? 0.18 : 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    osc.connect(g).connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.11);
+
+    // Crisp katana steel ping
+    const ping = this.ctx.createOscillator();
+    ping.type = 'sine';
+    ping.frequency.setValueAtTime((crit ? 1950 : 1420) * pitch, t);
+    ping.frequency.exponentialRampToValueAtTime((crit ? 1100 : 780) * pitch, t + 0.08);
+    const pg = this.ctx.createGain();
+    pg.gain.setValueAtTime(crit ? 0.11 : 0.055, t);
+    pg.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    ping.connect(pg).connect(this.ctx.destination);
+    ping.start(t);
+    ping.stop(t + 0.1);
+  },
+
+  dash() {
+    if (!this._ready()) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'highpass';
+    filt.frequency.setValueAtTime(1200, t);
+    filt.frequency.exponentialRampToValueAtTime(3400, t + 0.11);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.11, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    src.connect(filt).connect(g).connect(this.ctx.destination);
+    src.start(t);
+    src.stop(t + 0.13);
+  },
+
+  lightning(big = false) {
+    if (!this._ready()) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(big ? 1600 : 1200, t);
+    osc.frequency.exponentialRampToValueAtTime(big ? 90 : 180, t + (big ? 0.26 : 0.14));
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(big ? 0.16 : 0.1, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + (big ? 0.28 : 0.16));
+    osc.connect(g).connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.3);
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = big ? 2800 : 3400;
+    bp.Q.value = 1.2;
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(big ? 0.2 : 0.12, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + (big ? 0.22 : 0.13));
+    src.connect(bp).connect(ng).connect(this.ctx.destination);
+    src.start(t);
+    src.stop(t + 0.25);
+  },
+
+  ultCutIn() {
+    if (!this._ready()) return;
+    const t = this.ctx.currentTime;
+    // Deep sub bass drop + shimmering blade unsheathe
+    const sub = this.ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(140, t);
+    sub.frequency.exponentialRampToValueAtTime(36, t + 0.42);
+    const sg = this.ctx.createGain();
+    sg.gain.setValueAtTime(0.28, t);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+    sub.connect(sg).connect(this.ctx.destination);
+    sub.start(t);
+    sub.stop(t + 0.46);
+
+    [1318, 1760, 2637].forEach((freq, i) => {
+      const o = this.ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq, t + i * 0.025);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.06, t + i * 0.025);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.35 + i * 0.05);
+      o.connect(g).connect(this.ctx.destination);
+      o.start(t + i * 0.025);
+      o.stop(t + 0.45);
+    });
+  },
+
+  ultShatter() {
+    if (!this._ready()) return;
+    const t = this.ctx.currentTime;
+    const sub = this.ctx.createOscillator();
+    sub.type = 'triangle';
+    sub.frequency.setValueAtTime(110, t);
+    sub.frequency.exponentialRampToValueAtTime(28, t + 0.55);
+    const sg = this.ctx.createGain();
+    sg.gain.setValueAtTime(0.32, t);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
+    sub.connect(sg).connect(this.ctx.destination);
+    sub.start(t);
+    sub.stop(t + 0.6);
+
+    // Dimensional glass-starlight chimes
+    [2093, 2489, 3136, 3951].forEach((freq, i) => {
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq, t + i * 0.015);
+      o.frequency.exponentialRampToValueAtTime(freq * 0.65, t + 0.42);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.075, t + i * 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.44);
+      o.connect(g).connect(this.ctx.destination);
+      o.start(t + i * 0.015);
+      o.stop(t + 0.46);
+    });
+  },
+
+  perfectDodge() {
+    if (!this._ready()) return;
+    const t = this.ctx.currentTime;
+    [880, 1320, 1760].forEach((f, i) => {
+      const o = this.ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t + i * 0.03);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.11, t + i * 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+      o.connect(g).connect(this.ctx.destination);
+      o.start(t + i * 0.03);
+      o.stop(t + 0.36);
+    });
+  },
+
+  bossSlam() {
+    if (!this._ready()) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(95, t);
+    o.frequency.exponentialRampToValueAtTime(26, t + 0.38);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 260;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.28, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+    o.connect(lp).connect(g).connect(this.ctx.destination);
+    o.start(t);
+    o.stop(t + 0.44);
+  },
+
+  telegraph() {
+    if (!this._ready()) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(520, t);
+    o.frequency.exponentialRampToValueAtTime(780, t + 0.14);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.06, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t);
+    o.stop(t + 0.17);
+  },
+
+  breakGuard() {
+    if (!this._ready()) return;
+    const t = this.ctx.currentTime;
+    [523, 659, 784, 1046, 1568].forEach((f, i) => {
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f, t + i * 0.035);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.11, t + i * 0.035);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      o.connect(g).connect(this.ctx.destination);
+      o.start(t + i * 0.035);
+      o.stop(t + 0.48);
+    });
+  },
+};
+
+})();
+
+/* === vfx.js === */
+(() => {
+// High-Impact Anime Swordplay VFX Engine
+// Crescent smears, dimensional cuts, lightning arcs, ghost afterimages, shockwaves, ground scars, sparks & screen juice
+const AE = (window.AE = window.AE || {});
+
+AE.VFX = class VFXSystem {
+  constructor() {
+    this.slashes = [];      // 2.5D tapered crescent sword smears
+    this.thrusts = [];      // Piercing spiral lance cones (SAO style)
+    this.dimSlashes = [];   // Dimensional anime cut-lines (Keqing Q / Judgement Cut)
+    this.lightning = [];    // Jagged recursive electric arcs
+    this.afterimages = [];  // Articulated full-pose swordsman ghosts
+    this.rings = [];        // 2.5D ground/air shockwave ellipses
+    this.scars = [];        // Glowing slash scorches burned onto the shrine floor
+    this.sparks = [];       // 2.5D physics sparks with gravity & bounce
+    this.glints = [];       // Crisp 4-point anime star impact flashes
+    this.dmgTexts = [];     // Punchy floating damage numbers
+    this.speedLines = [];   // Radial anime screen-edge action lines
+
+    // Screen-space anime juice
+    this.hitstop = 0;
+    this.timeScale = 1;
+    this.slowMoTimer = 0;
+    this.flashAlpha = 0;
+    this.flashColor = '#ffffff';
+    this.domainDarkness = 0;
+    this.domainTarget = 0;
+    this.cutInBanner = null; // { title, sub, timer, maxTimer, color }
+  }
+
+  clear() {
+    this.slashes.length = 0;
+    this.thrusts.length = 0;
+    this.dimSlashes.length = 0;
+    this.lightning.length = 0;
+    this.afterimages.length = 0;
+    this.rings.length = 0;
+    this.scars.length = 0;
+    this.sparks.length = 0;
+    this.glints.length = 0;
+    this.dmgTexts.length = 0;
+    this.speedLines.length = 0;
+    this.hitstop = 0;
+    this.timeScale = 1;
+    this.slowMoTimer = 0;
+    this.flashAlpha = 0;
+    this.domainDarkness = 0;
+    this.domainTarget = 0;
+    this.cutInBanner = null;
+  }
+
+  triggerHitstop(sec) {
+    this.hitstop = Math.max(this.hitstop, sec);
+  }
+
+  triggerSlowMo(scale, dur) {
+    this.timeScale = Math.min(this.timeScale, scale);
+    this.slowMoTimer = Math.max(this.slowMoTimer, dur);
+  }
+
+  triggerFlash(alpha = 0.32, color = '#ffffff') {
+    this.flashAlpha = Math.max(this.flashAlpha, alpha);
+    this.flashColor = color;
+  }
+
+  triggerCutIn(title, sub, color = '#a78bfa') {
+    this.cutInBanner = { title, sub, timer: 0.95, maxTimer: 0.95, color };
+    this.spawnSpeedLines(26, color, 0.45);
+  }
+
+  spawnSpeedLines(count = 18, color = '#7dd3fc', dur = 0.25) {
+    for (let i = 0; i < count; i++) {
+      this.speedLines.push({
+        angle: (i / count) * Math.PI * 2 + AE.rand(-0.08, 0.08),
+        len: AE.rand(0.18, 0.38),
+        width: AE.rand(1.5, 4.2),
+        life: dur * AE.rand(0.7, 1.15),
+        maxLife: dur,
+        color,
+      });
+    }
+  }
+
+  // Tapered anime crescent sword smear in 2.5D!
+  // tilt: 0 = flat horizontal, +/-0.6 = diagonal anime slash, 1.4 = vertical overhead cleave
+  addSlashArc(opts) {
+    this.slashes.push({
+      x: opts.x,
+      y: opts.y,
+      z: opts.z ?? 26,
+      angle: opts.angle,
+      span: opts.span ?? Math.PI * 0.85,
+      dir: opts.dir ?? 1, // 1 = CW, -1 = CCW
+      radius: opts.radius ?? 92,
+      thickness: opts.thickness ?? 34,
+      tilt: opts.tilt ?? 0,
+      color: opts.color ?? '#38bdf8',
+      coreColor: opts.coreColor ?? '#ffffff',
+      accentColor: opts.accentColor ?? '#c084fc',
+      life: opts.dur ?? 0.24,
+      maxLife: opts.dur ?? 0.24,
+      progress: 0,
+    });
+  }
+
+  // Piercing anime lance / spiral thrust (SAO Vorpal Strike / Sonic Leap)
+  addThrustLance(opts) {
+    this.thrusts.push({
+      x: opts.x,
+      y: opts.y,
+      z: opts.z ?? 26,
+      angle: opts.angle,
+      length: opts.length ?? 170,
+      width: opts.width ?? 28,
+      color: opts.color ?? '#38bdf8',
+      accent: opts.accent ?? '#fde047',
+      spiral: !!opts.spiral,
+      life: opts.dur ?? 0.22,
+      maxLife: opts.dur ?? 0.22,
+    });
+  }
+
+  // Dimensional slash line that stays frozen, flashes bright white-gold, then shatters!
+  addDimSlash(opts) {
+    this.dimSlashes.push({
+      x1: opts.x1,
+      y1: opts.y1,
+      z1: opts.z1 ?? 30,
+      x2: opts.x2,
+      y2: opts.y2,
+      z2: opts.z2 ?? 30,
+      color: opts.color ?? '#a78bfa',
+      core: opts.core ?? '#ffffff',
+      width: opts.width ?? 6,
+      life: opts.dur ?? 0.65,
+      maxLife: opts.dur ?? 0.65,
+      shatterAt: opts.shatterAt ?? 0,
+      shattered: false,
+      stayFrozen: !!opts.stayFrozen,
+    });
+  }
+
+  shatterAllDimSlashes() {
+    for (const d of this.dimSlashes) {
+      d.stayFrozen = false;
+      d.shattered = true;
+      d.life = Math.min(d.life, 0.26);
+      d.maxLife = 0.26;
+      // Burst shards along the line!
+      const steps = 6;
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const sx = AE.lerp(d.x1, d.x2, t);
+        const sy = AE.lerp(d.y1, d.y2, t);
+        const sz = AE.lerp(d.z1, d.z2, t);
+        this.spawnSparks(sx, sy, sz, 3, d.color, 260);
+      }
+    }
+  }
+
+  // Recursive midpoint-displaced lightning bolt
+  addLightning(x1, y1, z1, x2, y2, z2, opts = {}) {
+    const pts = this._buildBolt(x1, y1, z1, x2, y2, z2, opts.jitter ?? 28, 4);
+    const branches = [];
+    if (opts.forks) {
+      for (let i = 0; i < opts.forks; i++) {
+        const idx = AE.randInt(3, pts.length - 4);
+        const p = pts[idx];
+        const a = AE.angleTo(x1, y1, x2, y2) + AE.rand(-0.9, 0.9);
+        const len = AE.rand(35, 85);
+        branches.push(
+          this._buildBolt(p.x, p.y, p.z, p.x + Math.cos(a) * len, p.y + Math.sin(a) * len, p.z + AE.rand(-20, 35), 14, 3)
+        );
+      }
+    }
+    this.lightning.push({
+      pts,
+      branches,
+      color: opts.color ?? '#c084fc',
+      width: opts.width ?? 4.5,
+      life: opts.dur ?? 0.22,
+      maxLife: opts.dur ?? 0.22,
+    });
+  }
+
+  _buildBolt(x1, y1, z1, x2, y2, z2, jitter, depth) {
+    let pts = [
+      { x: x1, y: y1, z: z1 },
+      { x: x2, y: y2, z: z2 },
+    ];
+    let j = jitter;
+    for (let d = 0; d < depth; d++) {
+      const next = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const off = AE.rand(-j, j);
+        next.push({
+          x: (a.x + b.x) * 0.5 + nx * off,
+          y: (a.y + b.y) * 0.5 + ny * off,
+          z: (a.z + b.z) * 0.5 + AE.rand(-j * 0.45, j * 0.45),
+        });
+        next.push(b);
+      }
+      pts = next;
+      j *= 0.55;
+    }
+    return pts;
+  }
+
+  // Full articulated pose ghost for dashes, blinks & SAO star-blitzes!
+  addAfterimage(pose, color = '#38bdf8', dur = 0.26, alpha = 0.65) {
+    this.afterimages.push({
+      x: pose.x,
+      y: pose.y,
+      z: pose.z,
+      facing: pose.facing,
+      lean: pose.lean,
+      swordAngle: pose.swordAngle,
+      swordZ: pose.swordZ,
+      dualSword: pose.dualSword,
+      scarfL: pose.scarfL.map((p) => ({ x: p.x, y: p.y, z: p.z })),
+      scarfR: pose.scarfR.map((p) => ({ x: p.x, y: p.y, z: p.z })),
+      color,
+      alpha,
+      life: dur,
+      maxLife: dur,
+    });
+  }
+
+  addRing(x, y, z, rStart, rEnd, color = '#67e8f9', dur = 0.32, width = 5) {
+    this.rings.push({ x, y, z, rStart, rEnd, color, life: dur, maxLife: dur, width });
+  }
+
+  addGroundScar(x, y, angle, length, width = 7, color = '#7dd3fc', dur = 4.2) {
+    this.scars.push({ x, y, angle, length, width, color, life: dur, maxLife: dur });
+    if (this.scars.length > 32) this.scars.shift();
+  }
+
+  addGlint(x, y, z, size = 34, color = '#ffffff', accent = '#38bdf8', dur = 0.16, rot = 0) {
+    this.glints.push({ x, y, z, size, color, accent, life: dur, maxLife: dur, rot });
+  }
+
+  spawnSparks(x, y, z, count = 10, color = '#7dd3fc', speed = 280, angleCenter = null, spread = Math.PI * 2) {
+    for (let i = 0; i < count; i++) {
+      const a = angleCenter === null ? Math.random() * Math.PI * 2 : angleCenter + AE.rand(-spread * 0.5, spread * 0.5);
+      const spd = AE.rand(speed * 0.35, speed * 1.15);
+      this.sparks.push({
+        x,
+        y,
+        z: Math.max(2, z),
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        vz: AE.rand(85, 290),
+        size: AE.rand(2.2, 4.8),
+        color: Math.random() < 0.35 ? '#ffffff' : color,
+        life: AE.rand(0.24, 0.52),
+        maxLife: 0.52,
+        gravity: 780,
+      });
+    }
+  }
+
+  spawnDust(x, y, count = 5, color = 'rgba(203, 213, 225, 0.65)') {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = AE.rand(25, 95);
+      this.sparks.push({
+        x: x + AE.rand(-8, 8),
+        y: y + AE.rand(-6, 6),
+        z: 3,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        vz: AE.rand(18, 65),
+        size: AE.rand(3.5, 6.5),
+        color,
+        life: AE.rand(0.22, 0.38),
+        maxLife: 0.38,
+        gravity: 90,
+        dust: true,
+      });
+    }
+  }
+
+  addDamageText(x, y, z, amount, opts = {}) {
+    this.dmgTexts.push({
+      x: x + AE.rand(-18, 18),
+      y: y + AE.rand(-10, 10),
+      z: z + AE.rand(8, 22),
+      vx: AE.rand(-28, 28),
+      vz: opts.crit ? 125 : 85,
+      text: opts.label ? opts.label : String(Math.round(amount)),
+      color: opts.color ?? (opts.crit ? '#fde047' : '#f8fafc'),
+      stroke: opts.stroke ?? (opts.crit ? '#7c2d12' : '#0f172a'),
+      scale: opts.scale ?? (opts.crit ? 1.38 : 1.0),
+      crit: !!opts.crit,
+      life: opts.dur ?? 0.72,
+      maxLife: opts.dur ?? 0.72,
+    });
+  }
+
+  update(rawDt) {
+    // Hitstop runs in real time so impact freeze feels crisp
+    if (this.hitstop > 0) {
+      this.hitstop = Math.max(0, this.hitstop - rawDt);
+    }
+
+    // Slow-mo decay
+    if (this.slowMoTimer > 0) {
+      this.slowMoTimer -= rawDt;
+      if (this.slowMoTimer <= 0) this.timeScale = 1;
+    } else {
+      this.timeScale = AE.lerp(this.timeScale, 1, Math.min(1, rawDt * 12));
+    }
+
+    this.flashAlpha = Math.max(0, this.flashAlpha - rawDt * 2.6);
+    this.domainDarkness = AE.lerp(this.domainDarkness, this.domainTarget, Math.min(1, rawDt * 10));
+
+    if (this.cutInBanner) {
+      this.cutInBanner.timer -= rawDt;
+      if (this.cutInBanner.timer <= 0) this.cutInBanner = null;
+    }
+
+    const dt = rawDt * (this.hitstop > 0 ? 0.08 : this.timeScale);
+
+    const tick = (arr, fn) => {
+      for (let i = arr.length - 1; i >= 0; i--) {
+        const item = arr[i];
+        item.life -= dt;
+        if (fn) fn(item, dt);
+        if (item.life <= 0) arr.splice(i, 1);
+      }
+    };
+
+    tick(this.slashes, (s) => {
+      s.progress = 1 - s.life / s.maxLife;
+    });
+    tick(this.thrusts);
+    tick(this.dimSlashes, (d) => {
+      if (d.stayFrozen && d.life < 0.35) d.life = 0.35;
+    });
+    tick(this.lightning);
+    tick(this.afterimages);
+    tick(this.rings);
+    tick(this.scars);
+    tick(this.glints);
+    tick(this.speedLines);
+    tick(this.sparks, (p, d) => {
+      p.x += p.vx * d;
+      p.y += p.vy * d;
+      p.z += p.vz * d;
+      p.vz -= p.gravity * d;
+      if (p.z < 1) {
+        p.z = 1;
+        p.vz = Math.abs(p.vz) * 0.42;
+        p.vx *= 0.72;
+        p.vy *= 0.72;
+      }
+    });
+    tick(this.dmgTexts, (t, d) => {
+      t.x += t.vx * d;
+      t.z += t.vz * d;
+      t.vz *= Math.pow(0.08, d);
+    });
+  }
+
+  // Layer 1: Ground Scars & Shockwave Rings (drawn directly onto the shrine deck)
+  drawGroundLayer(ctx, cam, vw, vh) {
+    // Glowing sword scars burned into floor
+    for (const sc of this.scars) {
+      const ratio = sc.life / sc.maxLife;
+      const p1 = AE.project(
+        sc.x - Math.cos(sc.angle) * sc.length * 0.5,
+        sc.y - Math.sin(sc.angle) * sc.length * 0.5,
+        1,
+        cam,
+        vw,
+        vh
+      );
+      const p2 = AE.project(
+        sc.x + Math.cos(sc.angle) * sc.length * 0.5,
+        sc.y + Math.sin(sc.angle) * sc.length * 0.5,
+        1,
+        cam,
+        vw,
+        vh
+      );
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = Math.min(1, ratio * 1.6) * 0.78;
+      // Dark carved trench
+      ctx.strokeStyle = '#070a14';
+      ctx.lineWidth = sc.width * cam.zoom;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+
+      // Cooling molten/electro inner ember
+      if (ratio > 0.25) {
+        ctx.globalAlpha = ((ratio - 0.25) / 0.75) * 0.9;
+        ctx.strokeStyle = sc.color;
+        ctx.lineWidth = sc.width * 0.48 * cam.zoom;
+        ctx.shadowColor = sc.color;
+        ctx.shadowBlur = 10 * cam.zoom;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 2.5D Shockwave rings
+    for (const r of this.rings) {
+      const t = 1 - r.life / r.maxLife;
+      const e = AE.easeOutExpo(t);
+      const rad = AE.lerp(r.rStart, r.rEnd, e);
+      const p = AE.project(r.x, r.y, r.z, cam, vw, vh);
+      ctx.save();
+      ctx.globalAlpha = (1 - t) * 0.92;
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = Math.max(1.2, r.width * (1 - t * 0.75) * cam.zoom);
+      ctx.shadowColor = r.color;
+      ctx.shadowBlur = 14 * cam.zoom;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, rad * cam.zoom, rad * AE.ISO_Y * cam.zoom, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Layer 2: Afterimage ghosts (drawn behind/alongside entities)
+  drawAfterimages(ctx, cam, vw, vh, drawGhostFn) {
+    for (const g of this.afterimages) {
+      const t = g.life / g.maxLife;
+      drawGhostFn(ctx, g, cam, vw, vh, t * g.alpha);
+    }
+  }
+
+  // Layer 3: High-Impact Anime Slashes, Thrusts, Lightning, Dimensional Cuts, Sparks & Glints
+  drawCombatLayer(ctx, cam, vw, vh) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 1. Crescent Slash Arcs (multi-pass tapered anime ribbon!)
+    for (const s of this.slashes) {
+      this._drawSlashArc(ctx, s, cam, vw, vh);
+    }
+
+    // 2. Piercing Spiral Thrust Cones
+    for (const th of this.thrusts) {
+      this._drawThrustLance(ctx, th, cam, vw, vh);
+    }
+
+    // 3. Recursive Lightning Bolts
+    for (const b of this.lightning) {
+      this._drawLightning(ctx, b, cam, vw, vh);
+    }
+
+    // 4. Dimensional Slash Lines (Keqing Q / Judgement Cut)
+    for (const d of this.dimSlashes) {
+      this._drawDimSlash(ctx, d, cam, vw, vh);
+    }
+
+    // 5. Star Impact Glints
+    for (const gl of this.glints) {
+      this._drawGlint(ctx, gl, cam, vw, vh);
+    }
+
+    ctx.restore();
+
+    // 6. Sparks & Dust
+    for (const sp of this.sparks) {
+      const p = AE.project(sp.x, sp.y, sp.z, cam, vw, vh);
+      const t = AE.clamp(sp.life / sp.maxLife, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = t;
+      if (sp.dust) {
+        ctx.fillStyle = sp.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, sp.size * (1.4 - t * 0.5) * cam.zoom, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Directional flying spark streak
+        const tail = AE.project(
+          sp.x - sp.vx * 0.025,
+          sp.y - sp.vy * 0.025,
+          Math.max(0, sp.z - sp.vz * 0.025),
+          cam,
+          vw,
+          vh
+        );
+        ctx.strokeStyle = sp.color;
+        ctx.lineWidth = sp.size * 0.72 * cam.zoom;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = sp.color;
+        ctx.shadowBlur = 8 * cam.zoom;
+        ctx.beginPath();
+        ctx.moveTo(tail.x, tail.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawSlashArc(ctx, s, cam, vw, vh) {
+    const t = s.progress;
+    const headFrac = AE.easeOutExpo(Math.min(1, t * 2.4));
+    const tailFrac = AE.easeInCubic(Math.max(0, (t - 0.12) / 0.88));
+    if (headFrac <= tailFrac + 0.01) return;
+
+    const alpha = 1 - AE.easeInCubic(t);
+    const startA = s.angle - s.span * 0.5 * s.dir;
+    const steps = 20;
+    const outerPts = [];
+    const innerPts = [];
+
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const frac = AE.lerp(tailFrac, headFrac, u);
+      const a = startA + frac * s.span * s.dir;
+      // Taper crescent thickness smoothly (razor sharp tail, thick glowing leading edge!)
+      const bell = Math.sin(u * Math.PI);
+      const leadBoost = Math.pow(u, 0.55);
+      const thick = s.thickness * bell * leadBoost * (1 - t * 0.25);
+
+      const cosA = Math.cos(a);
+      const sinA = Math.sin(a);
+      // Apply 2.5D vertical pitch/tilt for diagonal & vertical anime slashes!
+      const zOffOuter = Math.sin(a - s.angle) * s.radius * s.tilt;
+      const zOffInner = Math.sin(a - s.angle) * (s.radius - thick) * s.tilt;
+      const xyScale = Math.cos(Math.min(1.25, Math.abs(s.tilt) * 0.65));
+
+      outerPts.push(
+        AE.project(
+          s.x + cosA * s.radius * xyScale,
+          s.y + sinA * s.radius * xyScale,
+          s.z + zOffOuter,
+          cam,
+          vw,
+          vh
+        )
+      );
+      innerPts.push(
+        AE.project(
+          s.x + cosA * Math.max(8, s.radius - thick) * xyScale,
+          s.y + sinA * Math.max(8, s.radius - thick) * xyScale,
+          s.z + zOffInner,
+          cam,
+          vw,
+          vh
+        )
+      );
+    }
+
+    const buildRibbon = (ptsOut, ptsIn) => {
+      ctx.beginPath();
+      ptsOut.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      for (let i = ptsIn.length - 1; i >= 0; i--) ctx.lineTo(ptsIn[i].x, ptsIn[i].y);
+      ctx.closePath();
+    };
+
+    // Pass 1: Wide glowing aura
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.fillStyle = s.color;
+    ctx.shadowColor = s.color;
+    ctx.shadowBlur = 22 * cam.zoom;
+    buildRibbon(outerPts, innerPts);
+    ctx.fill();
+
+    // Pass 2: Accent secondary tint along mid-body
+    const midIn = outerPts.map((p, i) => ({
+      x: AE.lerp(p.x, innerPts[i].x, 0.58),
+      y: AE.lerp(p.y, innerPts[i].y, 0.58),
+    }));
+    ctx.globalAlpha = alpha * 0.72;
+    ctx.fillStyle = s.accentColor;
+    buildRibbon(outerPts, midIn);
+    ctx.fill();
+
+    // Pass 3: Blinding white hot-core blade edge
+    const coreIn = outerPts.map((p, i) => ({
+      x: AE.lerp(p.x, innerPts[i].x, 0.28),
+      y: AE.lerp(p.y, innerPts[i].y, 0.28),
+    }));
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = s.coreColor;
+    ctx.shadowBlur = 8 * cam.zoom;
+    buildRibbon(outerPts, coreIn);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawThrustLance(ctx, th, cam, vw, vh) {
+    const t = 1 - th.life / th.maxLife;
+    const alpha = 1 - AE.easeInCubic(t);
+    const stretch = AE.easeOutExpo(Math.min(1, t * 3.5));
+    const len = th.length * (0.45 + 0.65 * stretch);
+    const w = th.width * (1 - t * 0.45);
+    const cos = Math.cos(th.angle);
+    const sin = Math.sin(th.angle);
+    const nx = -sin;
+    const ny = cos;
+
+    const tip = AE.project(th.x + cos * len, th.y + sin * len, th.z, cam, vw, vh);
+    const tail = AE.project(th.x - cos * 18, th.y - sin * 18, th.z, cam, vw, vh);
+    const sideL = AE.project(th.x + cos * len * 0.22 + nx * w, th.y + sin * len * 0.22 + ny * w, th.z, cam, vw, vh);
+    const sideR = AE.project(th.x + cos * len * 0.22 - nx * w, th.y + sin * len * 0.22 - ny * w, th.z, cam, vw, vh);
+
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.9;
+    ctx.fillStyle = th.color;
+    ctx.shadowColor = th.color;
+    ctx.shadowBlur = 18 * cam.zoom;
+    ctx.beginPath();
+    ctx.moveTo(tip.x, tip.y);
+    ctx.lineTo(sideL.x, sideL.y);
+    ctx.lineTo(tail.x, tail.y);
+    ctx.lineTo(sideR.x, sideR.y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Hot white inner needle
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(tip.x, tip.y);
+    ctx.lineTo(AE.lerp(tail.x, sideL.x, 0.42), AE.lerp(tail.y, sideL.y, 0.42));
+    ctx.lineTo(tail.x, tail.y);
+    ctx.lineTo(AE.lerp(tail.x, sideR.x, 0.42), AE.lerp(tail.y, sideR.y, 0.42));
+    ctx.closePath();
+    ctx.fill();
+
+    // Optional SAO corkscrew vortex rings!
+    if (th.spiral) {
+      ctx.strokeStyle = th.accent;
+      ctx.lineWidth = 2.4 * cam.zoom;
+      for (let i = 0; i < 3; i++) {
+        const u = 0.25 + i * 0.24;
+        const c = AE.project(th.x + cos * len * u, th.y + sin * len * u, th.z, cam, vw, vh);
+        const rx = (w * (1.2 - u * 0.65) * (0.8 + t * 0.7)) * cam.zoom;
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, rx * 0.55, rx * 0.95, th.angle, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  _drawLightning(ctx, b, cam, vw, vh) {
+    const t = b.life / b.maxLife;
+    const strokeChain = (pts, width, color, alpha) => {
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width * cam.zoom;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      pts.forEach((pt, i) => {
+        const sp = AE.project(pt.x, pt.y, pt.z, cam, vw, vh);
+        if (i === 0) ctx.moveTo(sp.x, sp.y);
+        else ctx.lineTo(sp.x, sp.y);
+      });
+      ctx.stroke();
+    };
+
+    ctx.save();
+    ctx.shadowColor = b.color;
+    ctx.shadowBlur = 18 * cam.zoom;
+    strokeChain(b.pts, b.width * 2.2, b.color, t * 0.78);
+    strokeChain(b.pts, b.width * 0.85, '#ffffff', t);
+    for (const br of b.branches) {
+      strokeChain(br, b.width * 1.1, b.color, t * 0.65);
+      strokeChain(br, b.width * 0.45, '#ffffff', t * 0.85);
+    }
+    ctx.restore();
+  }
+
+  _drawDimSlash(ctx, d, cam, vw, vh) {
+    const t = AE.clamp(d.life / d.maxLife, 0, 1);
+    const p1 = AE.project(d.x1, d.y1, d.z1, cam, vw, vh);
+    const p2 = AE.project(d.x2, d.y2, d.z2, cam, vw, vh);
+    const boost = d.shattered ? 1.65 : d.stayFrozen ? 1.1 : 1;
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const mx = (p1.x + p2.x) * 0.5;
+    const my = (p1.y + p2.y) * 0.5;
+
+    const drawNeedle = (halfW, color, alpha, blur) => {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.shadowColor = d.color;
+      ctx.shadowBlur = blur * cam.zoom;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(mx + nx * halfW, my + ny * halfW);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.lineTo(mx - nx * halfW, my - ny * halfW);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    ctx.save();
+    const w = d.width * boost * (0.45 + 0.55 * t) * cam.zoom;
+    drawNeedle(w * 1.45, d.color, t * 0.88, d.shattered ? 22 : 14);
+    drawNeedle(Math.max(1.4, w * 0.52), d.core, t, 6);
+    ctx.restore();
+  }
+
+  _drawGlint(ctx, gl, cam, vw, vh) {
+    const t = gl.life / gl.maxLife;
+    const p = AE.project(gl.x, gl.y, gl.z, cam, vw, vh);
+    const r = gl.size * (0.45 + 0.75 * AE.easeOutExpo(1 - t)) * cam.zoom;
+    const w = Math.max(2, r * 0.16 * t);
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(gl.rot);
+    ctx.globalAlpha = t;
+    ctx.shadowColor = gl.accent;
+    ctx.shadowBlur = 16 * cam.zoom;
+    ctx.fillStyle = gl.accent;
+    this._star4(ctx, r * 1.15, w * 1.45);
+    ctx.fillStyle = gl.color;
+    this._star4(ctx, r, w);
+    ctx.restore();
+  }
+
+  _star4(ctx, r, w) {
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.lineTo(w, -w);
+    ctx.lineTo(r, 0);
+    ctx.lineTo(w, w);
+    ctx.lineTo(0, r);
+    ctx.lineTo(-w, w);
+    ctx.lineTo(-r, 0);
+    ctx.lineTo(-w, -w);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Layer 4: Damage numbers & anime screen overlays (domain darkness, speed lines, flash, cut-in)
+  drawScreenLayer(ctx, cam, vw, vh) {
+    // Floating Damage Numbers
+    for (const d of this.dmgTexts) {
+      const p = AE.project(d.x, d.y, d.z, cam, vw, vh);
+      const age = 1 - d.life / d.maxLife;
+      const pop = age < 0.14 ? AE.easeOutBack(age / 0.14) : 1;
+      const alpha = age > 0.72 ? 1 - (age - 0.72) / 0.28 : 1;
+      const sz = Math.round(19 * d.scale * pop * Math.max(0.85, cam.zoom));
+
+      ctx.save();
+      ctx.globalAlpha = AE.clamp(alpha, 0, 1);
+      ctx.font = `900 ${sz}px "Rajdhani", "Segoe UI", system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = Math.max(3, sz * 0.22);
+      ctx.strokeStyle = d.stroke;
+      ctx.strokeText(d.text, p.x, p.y);
+      ctx.fillStyle = d.color;
+      ctx.fillText(d.text, p.x, p.y);
+      ctx.restore();
+    }
+
+    // Radial Anime Speed Lines around edges
+    if (this.speedLines.length > 0) {
+      const cx = vw * 0.5;
+      const cy = vh * 0.5;
+      const maxR = Math.hypot(cx, cy);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const sl of this.speedLines) {
+        const t = sl.life / sl.maxLife;
+        const rOuter = maxR * 1.05;
+        const rInner = maxR * (1 - sl.len * (0.6 + 0.4 * t));
+        ctx.globalAlpha = t * 0.42;
+        ctx.strokeStyle = sl.color;
+        ctx.lineWidth = sl.width;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(sl.angle) * rInner, cy + Math.sin(sl.angle) * rInner);
+        ctx.lineTo(cx + Math.cos(sl.angle) * rOuter, cy + Math.sin(sl.angle) * rOuter);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Impact Flash
+    if (this.flashAlpha > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = this.flashAlpha;
+      ctx.fillStyle = this.flashColor;
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.restore();
+    }
+
+    // Dramatic Anime Skill Cut-In Ribbon Banner
+    if (this.cutInBanner) {
+      const b = this.cutInBanner;
+      const prog = 1 - b.timer / b.maxTimer;
+      const inT = AE.easeOutExpo(Math.min(1, prog * 5));
+      const outT = prog > 0.72 ? 1 - (prog - 0.72) / 0.28 : 1;
+      const y = vh * 0.24;
+      const h = Math.min(62, vh * 0.11);
+
+      ctx.save();
+      ctx.globalAlpha = outT;
+      ctx.translate(vw * 0.5, y);
+      ctx.rotate(-0.045);
+
+      // Slanted dark slash bar
+      ctx.fillStyle = 'rgba(8, 12, 24, 0.86)';
+      ctx.fillRect(-vw * 0.7, -h * 0.5, vw * 1.4, h);
+      ctx.fillStyle = b.color;
+      ctx.fillRect(-vw * 0.7, -h * 0.5, vw * 1.4, 3);
+      ctx.fillRect(-vw * 0.7, h * 0.5 - 3, vw * 1.4, 3);
+
+      const slideX = (1 - inT) * -120;
+      ctx.font = `900 ${Math.round(h * 0.52)}px "Rajdhani", system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = b.color;
+      ctx.shadowBlur = 14;
+      ctx.fillText(b.title, slideX, -h * 0.08);
+
+      ctx.font = `700 ${Math.round(h * 0.22)}px system-ui, sans-serif`;
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = b.color;
+      ctx.fillText(b.sub, slideX + 16, h * 0.3);
+      ctx.restore();
+    }
+  }
+};
+
+})();
+
+/* === arena.js === */
+(() => {
+// 2.5D Floating Octagonal Sky-Shrine Arena Renderer
+const AE = (window.AE = window.AE || {});
+
+AE.Arena = class Arena {
+  constructor() {
+    this.outerPts = AE.octagonPoints(AE.ARENA_RADIUS + 26);
+    this.innerPts = AE.octagonPoints(AE.ARENA_RADIUS);
+    this.midPts = AE.octagonPoints(AE.ARENA_RADIUS * 0.62);
+
+    // 8 rim obelisk pillars at the octagon vertices
+    this.pillars = this.outerPts.map((p, i) => ({
+      x: p.x * 0.96,
+      y: p.y * 0.96,
+      height: 78 + (i % 2) * 18,
+      phase: i * 0.85,
+    }));
+
+    // Parallax starfield & rising embers
+    this.stars = [];
+    for (let i = 0; i < 85; i++) {
+      this.stars.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: AE.rand(0.7, 2.2),
+        twinkle: AE.rand(0, Math.PI * 2),
+        speed: AE.rand(1.2, 3.4),
+        hue: Math.random() < 0.35 ? '#7df9ff' : Math.random() < 0.6 ? '#ffd88a' : '#dbe8ff',
+      });
+    }
+
+    this.embers = [];
+    for (let i = 0; i < 36; i++) {
+      this.embers.push(this._spawnEmber(true));
+    }
+  }
+
+  _spawnEmber(randomZ = false) {
+    const a = Math.random() * Math.PI * 2;
+    const rad = AE.rand(AE.ARENA_RADIUS * 0.88, AE.ARENA_RADIUS * 1.45);
+    return {
+      x: Math.cos(a) * rad,
+      y: Math.sin(a) * rad,
+      z: randomZ ? AE.rand(-180, 180) : AE.rand(-200, -100),
+      vz: AE.rand(24, 62),
+      drift: AE.rand(0, Math.PI * 2),
+      size: AE.rand(1.6, 3.6),
+      color: Math.random() < 0.55 ? '#6ee7ff' : '#fbbf24',
+    };
+  }
+
+  update(dt) {
+    for (const e of this.embers) {
+      e.z += e.vz * dt;
+      e.drift += dt * 1.8;
+      e.x += Math.cos(e.drift) * 14 * dt;
+      if (e.z > 220) Object.assign(e, this._spawnEmber(false));
+    }
+  }
+
+  drawBackdrop(ctx, cam, vw, vh, time, domainDarkness, bossEnraged) {
+    // Deep night-sky gradient (clean minimal flat-stylized mood)
+    const grad = ctx.createRadialGradient(
+      vw * 0.5,
+      vh * 0.44,
+      40,
+      vw * 0.5,
+      vh * 0.5,
+      Math.max(vw, vh) * 0.82
+    );
+    if (bossEnraged) {
+      grad.addColorStop(0, '#1e1326');
+      grad.addColorStop(0.55, '#110c1c');
+      grad.addColorStop(1, '#07060d');
+    } else {
+      grad.addColorStop(0, '#172038');
+      grad.addColorStop(0.55, '#0d1324');
+      grad.addColorStop(1, '#060812');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, vw, vh);
+
+    // Subtle twinkling stars with gentle parallax
+    for (const s of this.stars) {
+      const px = ((s.x * vw - cam.x * 0.04) % vw + vw) % vw;
+      const py = ((s.y * vh - cam.y * 0.03) % vh + vh) % vh;
+      const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(time * s.speed + s.twinkle));
+      ctx.globalAlpha = alpha * (1 - domainDarkness * 0.25);
+      ctx.fillStyle = s.hue;
+      ctx.beginPath();
+      ctx.arc(px, py, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Rising void embers behind platform
+    for (const e of this.embers) {
+      if (e.y < 0) this._drawEmber(ctx, e, cam, vw, vh);
+    }
+  }
+
+  _drawEmber(ctx, e, cam, vw, vh) {
+    const p = AE.project(e.x, e.y, e.z, cam, vw, vh);
+    const fade = 1 - Math.abs(e.z - 10) / 220;
+    if (fade <= 0.05) return;
+    ctx.save();
+    ctx.globalAlpha = AE.clamp(fade * 0.65, 0, 0.7);
+    ctx.fillStyle = e.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, e.size * cam.zoom, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawPlatform(ctx, cam, vw, vh, time, bossEnraged) {
+    const cliffH = 68;
+    const outerTop = this.outerPts.map((pt) => AE.project(pt.x, pt.y, 0, cam, vw, vh));
+    const outerBot = this.outerPts.map((pt) => AE.project(pt.x, pt.y, -cliffH, cam, vw, vh));
+    const innerTop = this.innerPts.map((pt) => AE.project(pt.x, pt.y, 0, cam, vw, vh));
+    const midTop = this.midPts.map((pt) => AE.project(pt.x, pt.y, 0, cam, vw, vh));
+
+    // Soft floating platform glow underneath
+    const centerBot = AE.project(0, 0, -cliffH - 35, cam, vw, vh);
+    const underGrad = ctx.createRadialGradient(
+      centerBot.x,
+      centerBot.y,
+      20,
+      centerBot.x,
+      centerBot.y,
+      AE.ARENA_RADIUS * 1.15 * cam.zoom
+    );
+    underGrad.addColorStop(0, bossEnraged ? 'rgba(244, 63, 94, 0.22)' : 'rgba(56, 189, 248, 0.2)');
+    underGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = underGrad;
+    ctx.beginPath();
+    ctx.ellipse(
+      centerBot.x,
+      centerBot.y,
+      AE.ARENA_RADIUS * 1.25 * cam.zoom,
+      AE.ARENA_RADIUS * AE.ISO_Y * 1.25 * cam.zoom,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+
+    // 2.5D Extruded Cliff Sides (only front-facing edges where y > 0 visually)
+    for (let i = 0; i < 8; i++) {
+      const j = (i + 1) % 8;
+      const p1 = this.outerPts[i];
+      const p2 = this.outerPts[j];
+      if ((p1.y + p2.y) * 0.5 < -40) continue; // back face hidden
+      ctx.beginPath();
+      ctx.moveTo(outerTop[i].x, outerTop[i].y);
+      ctx.lineTo(outerTop[j].x, outerTop[j].y);
+      ctx.lineTo(outerBot[j].x, outerBot[j].y);
+      ctx.lineTo(outerBot[i].x, outerBot[i].y);
+      ctx.closePath();
+
+      // Clean faceted shading per cliff face
+      const shade = i === 1 || i === 2 ? '#1e2740' : i === 0 || i === 3 ? '#171f36' : '#12182b';
+      ctx.fillStyle = shade;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(148, 197, 255, 0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Horizontal trim band along cliff edge
+      const trim1 = AE.project(p1.x, p1.y, -16, cam, vw, vh);
+      const trim2 = AE.project(p2.x, p2.y, -16, cam, vw, vh);
+      ctx.beginPath();
+      ctx.moveTo(trim1.x, trim1.y);
+      ctx.lineTo(trim2.x, trim2.y);
+      ctx.strokeStyle = bossEnraged ? 'rgba(251, 113, 133, 0.45)' : 'rgba(94, 234, 212, 0.35)';
+      ctx.lineWidth = 2 * cam.zoom;
+      ctx.stroke();
+    }
+
+    // Outer beveled rim deck
+    ctx.beginPath();
+    outerTop.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.fillStyle = '#29334d';
+    ctx.fill();
+    ctx.strokeStyle = bossEnraged ? '#fb7185' : '#67e8f9';
+    ctx.lineWidth = 2.2 * cam.zoom;
+    ctx.stroke();
+
+    // Inner shrine floor (clean smooth slate with soft radial lift so VFX pop cleanly)
+    const c = AE.project(0, 0, 0, cam, vw, vh);
+    const floorGrad = ctx.createRadialGradient(
+      c.x,
+      c.y - 30 * cam.zoom,
+      20,
+      c.x,
+      c.y,
+      AE.ARENA_RADIUS * 1.12 * cam.zoom
+    );
+    floorGrad.addColorStop(0, bossEnraged ? '#261c30' : '#212b45');
+    floorGrad.addColorStop(0.7, bossEnraged ? '#1b1526' : '#182036');
+    floorGrad.addColorStop(1, '#13192b');
+
+    ctx.beginPath();
+    innerTop.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.fillStyle = floorGrad;
+    ctx.fill();
+
+    // Crisp minimalist geometric shrine inlays (zero noisy textures!)
+    ctx.save();
+    ctx.strokeStyle = bossEnraged ? 'rgba(251, 146, 60, 0.18)' : 'rgba(125, 211, 252, 0.16)';
+    ctx.lineWidth = 1.5 * cam.zoom;
+
+    // Inner octagon
+    ctx.beginPath();
+    midTop.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.stroke();
+
+    // Cardinal geometric crosslines
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 4;
+      const p1 = AE.project(Math.cos(a) * -AE.ARENA_RADIUS * 0.92, Math.sin(a) * -AE.ARENA_RADIUS * 0.92, 0, cam, vw, vh);
+      const p2 = AE.project(Math.cos(a) * AE.ARENA_RADIUS * 0.92, Math.sin(a) * AE.ARENA_RADIUS * 0.92, 0, cam, vw, vh);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+
+    // Center compass rings
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.2);
+    for (const r of [95, 210, 355]) {
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, r * cam.zoom, r * AE.ISO_Y * cam.zoom, 0, 0, Math.PI * 2);
+      ctx.strokeStyle =
+        r === 95
+          ? bossEnraged
+            ? `rgba(251, 113, 133, ${0.24 + pulse * 0.14})`
+            : `rgba(103, 232, 249, ${0.22 + pulse * 0.14})`
+          : 'rgba(148, 184, 230, 0.12)';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Returns renderable 2.5D pillar draw callbacks so they depth-sort with player & boss!
+  getDepthItems(time, bossEnraged) {
+    return this.pillars.map((pl) => ({
+      sortY: pl.y,
+      draw: (ctx, cam, vw, vh) => this._drawPillar(ctx, pl, cam, vw, vh, time, bossEnraged),
+    }));
+  }
+
+  _drawPillar(ctx, pl, cam, vw, vh, time, bossEnraged) {
+    const base = AE.project(pl.x, pl.y, 0, cam, vw, vh);
+    const top = AE.project(pl.x, pl.y, pl.height, cam, vw, vh);
+    const w = 13 * cam.zoom;
+    const hover = Math.sin(time * 2.4 + pl.phase) * 5;
+    const crystal = AE.project(pl.x, pl.y, pl.height + 20 + hover, cam, vw, vh);
+
+    // Shadow on floor
+    ctx.fillStyle = 'rgba(5, 8, 18, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(base.x + 8 * cam.zoom, base.y + 4 * cam.zoom, w * 1.4, w * 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Left lit facet & right shaded facet (crisp cel-shaded 2.5D obelisk)
+    ctx.beginPath();
+    ctx.moveTo(base.x - w, base.y);
+    ctx.lineTo(base.x, base.y + w * 0.45);
+    ctx.lineTo(top.x, top.y + w * 0.35);
+    ctx.lineTo(top.x - w * 0.78, top.y);
+    ctx.closePath();
+    ctx.fillStyle = '#33415f';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(base.x + w, base.y);
+    ctx.lineTo(base.x, base.y + w * 0.45);
+    ctx.lineTo(top.x, top.y + w * 0.35);
+    ctx.lineTo(top.x + w * 0.78, top.y);
+    ctx.closePath();
+    ctx.fillStyle = '#1f2840';
+    ctx.fill();
+
+    // Floating glowing crystal diamond above pillar
+    const cw = 7.5 * cam.zoom;
+    const ch = 13 * cam.zoom;
+    const glowCol = bossEnraged ? '#fb7185' : '#67e8f9';
+    ctx.save();
+    ctx.shadowColor = glowCol;
+    ctx.shadowBlur = 14 * cam.zoom;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(crystal.x, crystal.y - ch);
+    ctx.lineTo(crystal.x + cw, crystal.y);
+    ctx.lineTo(crystal.x, crystal.y + ch * 0.85);
+    ctx.lineTo(crystal.x - cw, crystal.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = glowCol;
+    ctx.lineWidth = 2 * cam.zoom;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawForegroundEmbers(ctx, cam, vw, vh) {
+    for (const e of this.embers) {
+      if (e.y >= 0) this._drawEmber(ctx, e, cam, vw, vh);
+    }
+  }
+};
+
+})();
+
+/* === player.js === */
+(() => {
+// Articulated 2.5D Anime Swordsman — Rig, Cloth Scarf Physics, 4-Hit Fluid Combo & Blink Dash
+const AE = (window.AE = window.AE || {});
+
+AE.Player = class Player {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.x = 0;
+    this.y = 195;
+    this.z = 0;
+    this.vx = 0;
+    this.vy = 0;
+    this.vz = 0;
+    this.facing = -Math.PI / 2;
+
+    this.maxHp = 100;
+    this.hp = 100;
+    this.ultEnergy = 100; // Start ready or charge fast so players feel awesome right away!
+    this.maxUlt = 100;
+    this.invulnTimer = 0;
+    this.hurtFlash = 0;
+    this.perfectDodgeBuff = 0; // Empowers next slash after a Perfect Dodge
+    this.electroInfuse = 0;    // 5s Electro-Starlight sword infusion from Skill 1 Blink!
+
+    // Cooldowns
+    this.dashCd = 0;
+    this.skill1Cd = 0;
+    this.skill2Cd = 0;
+    this.skill3Cd = 0;
+    this.skill1MaxCd = 5.5;
+    this.skill2MaxCd = 8.0;
+    this.skill3MaxCd = 14.0;
+
+    // Action State Machine
+    this.state = 'idle'; // idle | run | attack | dash | skill1 | skill2 | skill3
+    this.stateTimer = 0;
+    this.stateDur = 0;
+    this.hidden = false; // True during Ultimate vanish-storm
+
+    // 4-Hit Fluid Combo state
+    this.comboStep = 0;       // 1..4
+    this.comboResetTimer = 0;
+    this.attackBuffered = false;
+    this.hitDoneThisStage = 0;
+    this.thrustHitsLeft = 0;
+    this.thrustHitTimer = 0;
+
+    // Active Skill data (wired up in skills.js in Milestone 2, hooks ready now!)
+    this.stiletto = null; // Skill 1 planted lightning sword-mark
+    this.skillData = null;
+
+    // Relic/Upgrade modifiers (used in Milestone 3 gameplay loop)
+    this.dmgMult = 1.0;
+    this.cdrMult = 1.0;
+    this.critChance = 0.22;
+
+    // Procedural Animation Rig Pose
+    this.runCycle = 0;
+    this.lean = 0;
+    this.squashX = 1;
+    this.squashY = 1;
+    this.swordAngle = -Math.PI / 2 + 1.1;
+    this.swordTargetAngle = -Math.PI / 2 + 1.1;
+    this.swordZ = 22;
+    this.dualSword = false;
+    this.afterimageTick = 0;
+
+    // 2.5D Flowing Twin Scarf / Coat-tail Ribbon Nodes
+    this.scarfL = [];
+    this.scarfR = [];
+    for (let i = 0; i < 6; i++) {
+      this.scarfL.push({ x: this.x - 6, y: this.y + i * 7, z: 24 });
+      this.scarfR.push({ x: this.x + 6, y: this.y + i * 7, z: 24 });
+    }
+  }
+
+  getPoseSnapshot() {
+    return {
+      x: this.x,
+      y: this.y,
+      z: this.z,
+      facing: this.facing,
+      lean: this.lean,
+      swordAngle: this.swordAngle,
+      swordZ: this.swordZ,
+      dualSword: this.dualSword,
+      scarfL: this.scarfL,
+      scarfR: this.scarfR,
+    };
+  }
+
+  canCancelIntoDash() {
+    return this.dashCd <= 0 && this.state !== 'skill3';
+  }
+
+  canCancelIntoSkill() {
+    return this.state !== 'skill2' && this.state !== 'skill3';
+  }
+
+  // Snap facing toward boss if close/no stick override, or along input vector
+  resolveAimAngle(input, boss) {
+    if (input.aimActive && input.aimAngle !== null) return input.aimAngle;
+    if (input.moveMag > 0.2) {
+      // Soft auto-assist toward boss when moving generally toward them or on touch
+      const moveA = Math.atan2(input.moveY, input.moveX);
+      if (boss && boss.alive && input.touchMode) {
+        const toBoss = AE.angleTo(this.x, this.y, boss.x, boss.y);
+        if (Math.abs(AE.wrapAngle(toBoss - moveA)) < 1.15) return toBoss;
+      }
+      return moveA;
+    }
+    if (boss && boss.alive) return AE.angleTo(this.x, this.y, boss.x, boss.y);
+    return this.facing;
+  }
+
+  tryAttack(input, boss, game) {
+    if (this.state === 'skill2' || this.state === 'skill3') return;
+    if (this.state === 'attack') {
+      if (this.stateTimer > this.stateDur * 0.36) {
+        this.attackBuffered = true;
+      }
+      return;
+    }
+    this._startComboHit(this.comboResetTimer > 0 ? (this.comboStep % 4) + 1 : 1, input, boss, game);
+  }
+
+  _startComboHit(step, input, boss, game) {
+    this.state = 'attack';
+    this.comboStep = step;
+    this.attackBuffered = false;
+    this.hitDoneThisStage = 0;
+    this.stateTimer = 0;
+    this.comboResetTimer = 0.92;
+    this.facing = this.resolveAimAngle(input, boss);
+
+    // Subtle magnetic step-in toward boss if within striking reach
+    if (boss && boss.alive) {
+      const d = AE.dist(this.x, this.y, boss.x, boss.y);
+      if (d < 210 && d > 58) {
+        this.facing = AE.angleTo(this.x, this.y, boss.x, boss.y);
+      }
+    }
+
+    const infused = this.electroInfuse > 0 || this.perfectDodgeBuff > 0;
+    const baseColor = this.perfectDodgeBuff > 0 ? '#fde047' : infused ? '#c084fc' : '#38bdf8';
+    const accent = infused ? '#38bdf8' : '#a78bfa';
+
+    if (step === 1) {
+      // Hit 1: Crisp Diagonal Forehand Cleave
+      this.stateDur = 0.25;
+      this.vx = Math.cos(this.facing) * 350;
+      this.vy = Math.sin(this.facing) * 350;
+      this.swordAngle = this.facing - 1.65;
+      this.swordTargetAngle = this.facing + 1.55;
+      this.squashX = 1.24;
+      this.squashY = 0.82;
+      AE.Audio.slash(1.08, false);
+      game.vfx.addSlashArc({
+        x: this.x + Math.cos(this.facing) * 20,
+        y: this.y + Math.sin(this.facing) * 20,
+        z: 26,
+        angle: this.facing,
+        span: 2.55,
+        dir: 1,
+        radius: 108,
+        thickness: 42,
+        tilt: 0.34,
+        color: baseColor,
+        accentColor: accent,
+        dur: 0.28,
+      });
+      game.vfx.addAfterimage(this.getPoseSnapshot(), baseColor, 0.24, 0.52);
+    } else if (step === 2) {
+      // Hit 2: Reverse Spinning Backhand Cross-Cut
+      this.stateDur = 0.26;
+      this.vx = Math.cos(this.facing) * 390;
+      this.vy = Math.sin(this.facing) * 390;
+      this.swordAngle = this.facing + 1.7;
+      this.swordTargetAngle = this.facing - 1.7;
+      this.squashX = 1.26;
+      this.squashY = 0.8;
+      AE.Audio.slash(1.22, false);
+      game.vfx.addSlashArc({
+        x: this.x + Math.cos(this.facing) * 22,
+        y: this.y + Math.sin(this.facing) * 22,
+        z: 30,
+        angle: this.facing,
+        span: 2.75,
+        dir: -1,
+        radius: 118,
+        thickness: 46,
+        tilt: -0.38,
+        color: accent,
+        accentColor: baseColor,
+        dur: 0.29,
+      });
+      game.vfx.addAfterimage(this.getPoseSnapshot(), accent, 0.25, 0.56);
+    } else if (step === 3) {
+      // Hit 3: SAO Linear / Sonic Tri-Thrust (3 rapid piercing strikes!)
+      this.stateDur = 0.32;
+      this.thrustHitsLeft = 3;
+      this.thrustHitTimer = 0;
+      this.vx = Math.cos(this.facing) * 490;
+      this.vy = Math.sin(this.facing) * 490;
+      this.swordAngle = this.facing;
+      this.swordTargetAngle = this.facing;
+      this.squashX = 1.38;
+      this.squashY = 0.74;
+      game.vfx.addAfterimage(this.getPoseSnapshot(), '#7dd3fc', 0.28, 0.6);
+    } else {
+      // Hit 4: 2.5D Airborne Rising Spin & Shattering Vertical Slam!
+      this.stateDur = 0.44;
+      this.vx = Math.cos(this.facing) * 360;
+      this.vy = Math.sin(this.facing) * 360;
+      this.vz = 410; // Jumps high into 2.5D air!
+      this.swordAngle = this.facing - 2.2;
+      this.swordTargetAngle = this.facing + 2.4;
+      this.squashX = 0.8;
+      this.squashY = 1.34;
+      AE.Audio.slash(0.84, true);
+      game.vfx.spawnDust(this.x, this.y, 7);
+      game.vfx.addSlashArc({
+        x: this.x + Math.cos(this.facing) * 18,
+        y: this.y + Math.sin(this.facing) * 18,
+        z: 44,
+        angle: this.facing,
+        span: 3.3,
+        dir: 1,
+        radius: 128,
+        thickness: 52,
+        tilt: 0.85,
+        color: '#fde047',
+        accentColor: '#c084fc',
+        dur: 0.35,
+      });
+    }
+  }
+
+  tryDash(input, game) {
+    if (!this.canCancelIntoDash()) return false;
+    this.state = 'dash';
+    this.stateTimer = 0;
+    this.stateDur = 0.19;
+    this.dashCd = 0.62 * this.cdrMult;
+    this.invulnTimer = Math.max(this.invulnTimer, 0.28);
+    this.attackBuffered = false;
+
+    const dirAngle = input.moveMag > 0.15 ? Math.atan2(input.moveY, input.moveX) : this.facing;
+    this.facing = dirAngle;
+    this.vx = Math.cos(dirAngle) * 840;
+    this.vy = Math.sin(dirAngle) * 840;
+    this.squashX = 1.42;
+    this.squashY = 0.72;
+    this.afterimageTick = 0;
+
+    AE.Audio.dash();
+    game.vfx.spawnDust(this.x, this.y, 8, 'rgba(125, 211, 252, 0.7)');
+    game.vfx.addRing(this.x, this.y, 4, 8, 48, '#67e8f9', 0.2, 3);
+    game.vfx.addAfterimage(this.getPoseSnapshot(), '#38bdf8', 0.28, 0.72);
+
+    // Check Perfect Dodge window against imminent boss hit!
+    if (game.boss && game.boss.isThreateningNear(this.x, this.y, 130)) {
+      this._triggerPerfectDodge(game);
+    }
+    return true;
+  }
+
+  _triggerPerfectDodge(game) {
+    if (this.perfectDodgeBuff > 2.2) return; // Prevent double trigger on same swing
+    this.perfectDodgeBuff = 3.2;
+    this.ultEnergy = Math.min(this.maxUlt, this.ultEnergy + 18);
+    this.skill1Cd = Math.max(0, this.skill1Cd - 1.5);
+    this.skill2Cd = Math.max(0, this.skill2Cd - 1.5);
+    AE.Audio.perfectDodge();
+    game.vfx.triggerSlowMo(0.24, 0.34);
+    game.vfx.triggerFlash(0.26, '#7dd3fc');
+    game.vfx.spawnSpeedLines(22, '#fde047', 0.34);
+    game.vfx.addRing(this.x, this.y, 14, 15, 165, '#fde047', 0.36, 5);
+    game.vfx.addDamageText(this.x, this.y, 58, 0, {
+      label: 'PHANTOM DODGE!',
+      color: '#fde047',
+      stroke: '#1e1b4b',
+      scale: 1.25,
+      dur: 0.9,
+    });
+    game.stats.perfectDodges++;
+  }
+
+  takeDamage(amount, fromX, fromY, game) {
+    if (this.invulnTimer > 0 || this.hidden) {
+      // If dodging right through an active hitbox, reward Perfect Dodge!
+      if (this.state === 'dash' && this.perfectDodgeBuff < 2.2) {
+        this._triggerPerfectDodge(game);
+      }
+      return false;
+    }
+    this.hp = Math.max(0, this.hp - amount);
+    this.invulnTimer = 0.65;
+    this.hurtFlash = 0.25;
+    const kb = AE.angleTo(fromX, fromY, this.x, this.y);
+    this.vx = Math.cos(kb) * 320;
+    this.vy = Math.sin(kb) * 320;
+    this.squashX = 0.78;
+    this.squashY = 1.26;
+    AE.Audio.hit(false, 0.6);
+    game.vfx.triggerHitstop(0.055);
+    game.vfx.triggerFlash(0.24, '#f43f5e');
+    game.kickCamera(Math.cos(kb) * 12, Math.sin(kb) * 12);
+    game.vfx.addDamageText(this.x, this.y, 44, amount, {
+      label: `-${Math.round(amount)}`,
+      color: '#fb7185',
+      stroke: '#4c0519',
+      scale: 1.15,
+    });
+    game.resetCombo();
+    return true;
+  }
+
+  update(dt, input, boss, game) {
+    this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    this.hurtFlash = Math.max(0, this.hurtFlash - dt);
+    this.perfectDodgeBuff = Math.max(0, this.perfectDodgeBuff - dt);
+    this.electroInfuse = Math.max(0, this.electroInfuse - dt);
+    this.dashCd = Math.max(0, this.dashCd - dt);
+    this.skill1Cd = Math.max(0, this.skill1Cd - dt);
+    this.skill2Cd = Math.max(0, this.skill2Cd - dt);
+    this.skill3Cd = Math.max(0, this.skill3Cd - dt);
+    this.comboResetTimer = Math.max(0, this.comboResetTimer - dt);
+
+    // Elastic squash-and-stretch recovery
+    this.squashX = AE.lerp(this.squashX, 1, Math.min(1, dt * 14));
+    this.squashY = AE.lerp(this.squashY, 1, Math.min(1, dt * 14));
+
+    // Update planted Skill 1 Stiletto if present
+    if (this.stiletto && AE.Skills) {
+      AE.Skills.updateStiletto(this, dt, boss, game);
+    }
+
+    // Active skill state delegated to AE.Skills (Milestone 2)
+    if ((this.state === 'skill1' || this.state === 'skill2' || this.state === 'skill3') && AE.Skills) {
+      AE.Skills.updateActiveSkill(this, dt, boss, game);
+      this._updateScarf(dt);
+      return;
+    }
+
+    if (this.state === 'dash') {
+      this.stateTimer += dt;
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      this.vx *= Math.pow(0.08, dt);
+      this.vy *= Math.pow(0.08, dt);
+      this.lean = 0.45;
+      this.afterimageTick += dt;
+      if (this.afterimageTick >= 0.028) {
+        this.afterimageTick = 0;
+        const col = this.perfectDodgeBuff > 0 ? '#fde047' : this.electroInfuse > 0 ? '#c084fc' : '#38bdf8';
+        game.vfx.addAfterimage(this.getPoseSnapshot(), col, 0.24, 0.62);
+      }
+      if (this.stateTimer >= this.stateDur) {
+        this.state = 'idle';
+      }
+    } else if (this.state === 'attack') {
+      this.stateTimer += dt;
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      this.vx *= Math.pow(0.004, dt);
+      this.vy *= Math.pow(0.004, dt);
+
+      // 2.5D Air jump arc on Combo Step 4
+      if (this.z > 0 || this.vz !== 0) {
+        this.z += this.vz * dt;
+        this.vz -= 1650 * dt;
+        if (this.z <= 0) {
+          this.z = 0;
+          this.vz = 0;
+          this.squashX = 1.32;
+          this.squashY = 0.72;
+          // Slam shockwave & ground scar!
+          const slamX = this.x + Math.cos(this.facing) * 48;
+          const slamY = this.y + Math.sin(this.facing) * 48;
+          game.vfx.addRing(slamX, slamY, 2, 16, 125, '#fde047', 0.34, 6);
+          game.vfx.addGroundScar(slamX, slamY, this.facing, 110, 9, '#c084fc');
+          game.vfx.spawnSparks(slamX, slamY, 8, 16, '#fde047', 340);
+          game.kickCamera(Math.cos(this.facing) * 10, 12);
+          AE.Audio.bossSlam();
+          this._dealMeleeHit(boss, game, {
+            range: 145,
+            arc: Math.PI,
+            dmg: 46,
+            stagger: 16,
+            critBonus: 0.35,
+            color: '#fde047',
+            hitstop: 0.065,
+            heavy: true,
+          });
+        }
+      }
+
+      // Smooth rapid sword swing interpolation
+      this.swordAngle = AE.lerpAngle(this.swordAngle, this.swordTargetAngle, Math.min(1, dt * 26));
+      this.lean = 0.28;
+
+      // Hit timings per combo step
+      if (this.comboStep === 1 && !this.hitDoneThisStage && this.stateTimer >= 0.05) {
+        this.hitDoneThisStage = 1;
+        this._dealMeleeHit(boss, game, { range: 118, arc: 2.2, dmg: 22, stagger: 6, color: '#38bdf8', hitstop: 0.032 });
+      } else if (this.comboStep === 2 && !this.hitDoneThisStage && this.stateTimer >= 0.05) {
+        this.hitDoneThisStage = 1;
+        this._dealMeleeHit(boss, game, { range: 124, arc: 2.4, dmg: 26, stagger: 7, color: '#a78bfa', hitstop: 0.038 });
+      } else if (this.comboStep === 3 && this.thrustHitsLeft > 0) {
+        this.thrustHitTimer -= dt;
+        if (this.thrustHitTimer <= 0) {
+          this.thrustHitsLeft--;
+          this.thrustHitTimer = 0.068;
+          const jitter = AE.rand(-0.18, 0.18);
+          const col = this.electroInfuse > 0 ? '#c084fc' : '#38bdf8';
+          AE.Audio.slash(1.35 + (2 - this.thrustHitsLeft) * 0.14, false);
+          game.vfx.addThrustLance({
+            x: this.x + Math.cos(this.facing) * 18,
+            y: this.y + Math.sin(this.facing) * 18,
+            z: 24 + AE.rand(-6, 8),
+            angle: this.facing + jitter,
+            length: 145,
+            width: 22,
+            color: col,
+            accent: '#fde047',
+            dur: 0.16,
+          });
+          this._dealMeleeHit(boss, game, {
+            range: 155,
+            arc: 1.15,
+            dmg: 14,
+            stagger: 4.5,
+            color: col,
+            hitstop: 0.022,
+          });
+        }
+      }
+
+      if (this.stateTimer >= this.stateDur) {
+        if (this.attackBuffered) {
+          this._startComboHit((this.comboStep % 4) + 1, input, boss, game);
+        } else {
+          this.state = 'idle';
+        }
+      }
+    } else {
+      // Free movement (idle / run)
+      const moveSpeed = 315;
+      if (input.moveMag > 0.06) {
+        this.state = 'run';
+        const tx = input.moveX * moveSpeed;
+        const ty = input.moveY * moveSpeed;
+        this.vx = AE.lerp(this.vx, tx, Math.min(1, dt * 18));
+        this.vy = AE.lerp(this.vy, ty, Math.min(1, dt * 18));
+        this.facing = AE.lerpAngle(this.facing, Math.atan2(input.moveY, input.moveX), Math.min(1, dt * 18));
+        this.runCycle += dt * 14 * input.moveMag;
+        this.lean = AE.lerp(this.lean, 0.24 * input.moveMag, Math.min(1, dt * 14));
+        if (Math.random() < dt * 10) {
+          game.vfx.spawnDust(this.x, this.y, 1, 'rgba(148, 163, 184, 0.45)');
+        }
+      } else {
+        this.state = 'idle';
+        this.vx = AE.lerp(this.vx, 0, Math.min(1, dt * 16));
+        this.vy = AE.lerp(this.vy, 0, Math.min(1, dt * 16));
+        this.lean = AE.lerp(this.lean, 0, Math.min(1, dt * 12));
+        this.runCycle += dt * 3;
+      }
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      this.swordAngle = AE.lerpAngle(this.swordAngle, this.facing + 1.25, Math.min(1, dt * 12));
+      this.swordZ = 22 + Math.sin(this.runCycle) * 2.5;
+    }
+
+    // Clamp to octagonal shrine
+    const clamped = AE.clampToArena(this.x, this.y, 26);
+    this.x = clamped.x;
+    this.y = clamped.y;
+
+    // Gentle separation from boss body so player never gets stuck inside sprite
+    if (boss && boss.alive && this.state !== 'dash') {
+      const dx = this.x - boss.x;
+      const dy = this.y - boss.y;
+      const d = Math.hypot(dx, dy);
+      const minSep = boss.radius + 18;
+      if (d > 0.01 && d < minSep) {
+        this.x = boss.x + (dx / d) * minSep;
+        this.y = boss.y + (dy / d) * minSep;
+      }
+    }
+
+    // Electro infusion passive crackle sparks
+    if (this.electroInfuse > 0 && Math.random() < dt * 14) {
+      game.vfx.spawnSparks(this.x, this.y, this.z + 24, 1, '#c084fc', 120);
+    }
+
+    this._updateScarf(dt);
+  }
+
+  _dealMeleeHit(boss, game, cfg) {
+    if (!boss || !boss.alive) return;
+    const d = AE.dist(this.x, this.y, boss.x, boss.y);
+    if (d > cfg.range + boss.radius) return;
+    const toBoss = AE.angleTo(this.x, this.y, boss.x, boss.y);
+    if (Math.abs(AE.wrapAngle(toBoss - this.facing)) > cfg.arc * 0.55) return;
+
+    const empowered = this.perfectDodgeBuff > 0;
+    const infused = this.electroInfuse > 0;
+    let dmg = cfg.dmg * this.dmgMult * (empowered ? 1.65 : 1) * (infused ? 1.22 : 1);
+    const crit = empowered || Math.random() < this.critChance + (cfg.critBonus || 0);
+    if (crit) dmg *= 1.55;
+
+    if (empowered) {
+      this.perfectDodgeBuff = 0;
+      game.vfx.addLightning(this.x, this.y, 28, boss.x, boss.y, 44, { color: '#fde047', width: 4, forks: 2 });
+    }
+
+    game.applyDamageToBoss(dmg, {
+      crit,
+      stagger: cfg.stagger,
+      color: empowered ? '#fde047' : infused ? '#c084fc' : cfg.color,
+      hitstop: cfg.hitstop,
+      angle: toBoss,
+      heavy: cfg.heavy,
+    });
+
+    // Bonus Electro lightning arc proc when Electro-Infused!
+    if (infused) {
+      const bonus = dmg * 0.32;
+      game.vfx.addLightning(
+        boss.x + AE.rand(-28, 28),
+        boss.y + AE.rand(-22, 22),
+        120,
+        boss.x,
+        boss.y,
+        36,
+        { color: '#c084fc', width: 2.8, dur: 0.16, forks: 1 }
+      );
+      game.applyDamageToBoss(bonus, {
+        crit: false,
+        stagger: 2.5,
+        color: '#d8b4fe',
+        hitstop: 0,
+        angle: toBoss,
+        silent: true,
+      });
+    }
+  }
+
+  _updateScarf(dt) {
+    // 2.5D Spring-follow ribbon physics for twin scarves
+    const backX = -Math.cos(this.facing);
+    const backY = -Math.sin(this.facing);
+    const sideX = -backY;
+    const sideY = backX;
+    const anchorZ = this.z + 29;
+
+    const updateChain = (chain, sideSign) => {
+      chain[0].x = this.x + backX * 6 + sideX * 6 * sideSign;
+      chain[0].y = this.y + backY * 6 + sideY * 6 * sideSign;
+      chain[0].z = anchorZ;
+      for (let i = 1; i < chain.length; i++) {
+        const prev = chain[i - 1];
+        const cur = chain[i];
+        // Flutter wave + gentle trail drag
+        const flutter = Math.sin(this.runCycle * 1.4 - i * 0.9 + sideSign) * 2.5;
+        const targetX = prev.x + backX * 8.5 + sideX * flutter;
+        const targetY = prev.y + backY * 8.5 + sideY * flutter;
+        const targetZ = Math.max(4, prev.z - 2.2 + Math.cos(this.runCycle + i) * 1.4);
+        const k = Math.min(1, dt * 24);
+        cur.x = AE.lerp(cur.x, targetX, k);
+        cur.y = AE.lerp(cur.y, targetY, k);
+        cur.z = AE.lerp(cur.z, targetZ, k);
+      }
+    };
+
+    updateChain(this.scarfL, -1);
+    updateChain(this.scarfR, 1);
+  }
+
+  draw(ctx, cam, vw, vh) {
+    if (this.hidden) return;
+    AE.Player.drawArticulated(ctx, this.getPoseSnapshot(), cam, vw, vh, {
+      ghostAlpha: 0,
+      squashX: this.squashX,
+      squashY: this.squashY,
+      runCycle: this.runCycle,
+      isRunning: this.state === 'run',
+      hurtFlash: this.hurtFlash > 0,
+      electroInfuse: this.electroInfuse > 0,
+      perfectBuff: this.perfectDodgeBuff > 0,
+    });
+  }
+
+  static drawGhost(ctx, pose, cam, vw, vh, alpha) {
+    AE.Player.drawArticulated(ctx, pose, cam, vw, vh, {
+      ghostAlpha: alpha,
+      ghostColor: pose.color,
+      squashX: 1,
+      squashY: 1,
+      runCycle: 0,
+      isRunning: false,
+    });
+  }
+
+  static drawArticulated(ctx, p, cam, vw, vh, opt) {
+    const isGhost = opt.ghostAlpha > 0;
+    const zScale = cam.zoom;
+    const foot = AE.project(p.x, p.y, 0, cam, vw, vh);
+    const body = AE.project(p.x, p.y, p.z, cam, vw, vh);
+    const facingRight = Math.cos(p.facing) >= 0;
+
+    ctx.save();
+    if (isGhost) {
+      ctx.globalAlpha = opt.ghostAlpha;
+      ctx.globalCompositeOperation = 'lighter';
+    }
+
+    // 1. Ground contact shadow (shrinks cleanly with 2.5D elevation z!)
+    if (!isGhost) {
+      const shScale = AE.clamp(1 - p.z / 160, 0.35, 1);
+      ctx.fillStyle = 'rgba(4, 7, 16, 0.52)';
+      ctx.beginPath();
+      ctx.ellipse(foot.x, foot.y + 2 * zScale, 18 * shScale * zScale, 10 * shScale * zScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Electro-Infusion / Perfect Dodge aura ring under feet
+      if (opt.perfectBuff || opt.electroInfuse) {
+        const col = opt.perfectBuff ? '#fde047' : '#c084fc';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2 * zScale;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 12 * zScale;
+        ctx.beginPath();
+        ctx.ellipse(foot.x, foot.y + 1 * zScale, 24 * zScale, 14 * zScale, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // 2. Flowing Twin Scarves (drawn behind torso when facing down, over when facing up)
+    const drawScarf = (pts, col, width) => {
+      ctx.strokeStyle = col;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = AE.project(pts[i].x, pts[i].y, pts[i].z, cam, vw, vh);
+        const b = AE.project(pts[i + 1].x, pts[i + 1].y, pts[i + 1].z, cam, vw, vh);
+        ctx.lineWidth = Math.max(1.5, width * (1 - i / pts.length) * zScale);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+    };
+
+    const scarfMain = isGhost
+      ? opt.ghostColor
+      : opt.perfectBuff
+      ? '#fde047'
+      : opt.electroInfuse
+      ? '#c084fc'
+      : '#38bdf8';
+    const scarfSub = isGhost ? opt.ghostColor : '#e0f2fe';
+    drawScarf(p.scarfL, scarfMain, 6.5);
+    drawScarf(p.scarfR, scarfSub, 5.2);
+
+    // 3. Articulated Body (with squash/stretch & forward sprint lean!)
+    ctx.save();
+    ctx.translate(body.x, body.y);
+    ctx.rotate((facingRight ? 1 : -1) * (p.lean || 0));
+    ctx.scale(opt.squashX * zScale, opt.squashY * zScale);
+
+    // Legs / animated stride
+    const stride = opt.isRunning ? Math.sin(opt.runCycle) * 7 : 0;
+    const liftL = opt.isRunning ? Math.max(0, Math.cos(opt.runCycle)) * 4 : 0;
+    const liftR = opt.isRunning ? Math.max(0, -Math.cos(opt.runCycle)) * 4 : 0;
+
+    ctx.strokeStyle = isGhost ? opt.ghostColor : '#0f172a';
+    ctx.lineWidth = 4.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-4, -10);
+    ctx.lineTo(-5 - stride * 0.6, -liftL);
+    ctx.moveTo(4, -10);
+    ctx.lineTo(5 + stride * 0.6, -liftR);
+    ctx.stroke();
+
+    // Stylized Swordsman Tunic / Coat (crisp cel-shaded silhouette)
+    ctx.fillStyle = isGhost ? opt.ghostColor : opt.hurtFlash ? '#fda4af' : '#1e293b';
+    ctx.strokeStyle = isGhost ? '#ffffff' : '#94a3b8';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-10, -28);
+    ctx.lineTo(10, -28);
+    ctx.lineTo(12, -10);
+    ctx.lineTo(0, -7);
+    ctx.lineTo(-12, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Crisp chest sash & gold emblem
+    if (!isGhost) {
+      ctx.strokeStyle = opt.electroInfuse ? '#c084fc' : '#38bdf8';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-8, -27);
+      ctx.lineTo(8, -12);
+      ctx.stroke();
+
+      // Shoulder mantle pads
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(-9, -27, 5, 3.2, -0.3, 0, Math.PI * 2);
+      ctx.ellipse(9, -27, 5, 3.2, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Head & windswept anime hair silhouette
+    ctx.fillStyle = isGhost ? opt.ghostColor : '#fef3c7';
+    ctx.beginPath();
+    ctx.arc(0, -36, 8.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hair spikes leaning opposite facing
+    const dir = facingRight ? 1 : -1;
+    ctx.fillStyle = isGhost ? opt.ghostColor : '#0f172a';
+    ctx.beginPath();
+    ctx.arc(0, -38, 8.8, Math.PI * 0.92, Math.PI * 2.08);
+    ctx.lineTo(dir * 9, -35);
+    ctx.lineTo(dir * 5, -39);
+    ctx.lineTo(-dir * 13, -42);
+    ctx.lineTo(-dir * 9, -35);
+    ctx.lineTo(-dir * 14, -31);
+    ctx.lineTo(-dir * 7, -30);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing anime eyes / resolve glint
+    if (!isGhost) {
+      ctx.fillStyle = opt.perfectBuff ? '#fde047' : opt.electroInfuse ? '#e879f9' : '#38bdf8';
+      ctx.fillRect(dir * 2.2 - 1, -36.5, 3.2, 2.2);
+    }
+    ctx.restore();
+
+    // 4. Articulated Astral Katana (and Phantom Dual Blade during Skill 2!)
+    const drawBlade = (angle, bladeColor, edgeColor, len = 48) => {
+      const handX = p.x + Math.cos(angle) * 14;
+      const handY = p.y + Math.sin(angle) * 14;
+      const tipX = handX + Math.cos(angle) * len;
+      const tipY = handY + Math.sin(angle) * len;
+      const hilt = AE.project(handX, handY, p.z + (p.swordZ ?? 22), cam, vw, vh);
+      const tip = AE.project(tipX, tipY, p.z + (p.swordZ ?? 22) + 4, cam, vw, vh);
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.shadowColor = edgeColor;
+      ctx.shadowBlur = (isGhost ? 10 : 14) * zScale;
+
+      // Glowing plasma outer edge
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 5.4 * zScale;
+      ctx.beginPath();
+      ctx.moveTo(hilt.x, hilt.y);
+      ctx.lineTo(tip.x, tip.y);
+      ctx.stroke();
+
+      // Gleaming steel white core
+      ctx.strokeStyle = bladeColor;
+      ctx.lineWidth = 2.4 * zScale;
+      ctx.beginPath();
+      ctx.moveTo(hilt.x, hilt.y);
+      ctx.lineTo(tip.x, tip.y);
+      ctx.stroke();
+
+      // Tsuba handguard glint
+      if (!isGhost) {
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(hilt.x, hilt.y, 3.2 * zScale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    const edgeCol = isGhost
+      ? opt.ghostColor
+      : opt.perfectBuff
+      ? '#fde047'
+      : opt.electroInfuse
+      ? '#c084fc'
+      : '#38bdf8';
+    drawBlade(p.swordAngle, '#ffffff', edgeCol, 50);
+
+    // SAO Dual-Wield Phantom Azure/Crimson Second Sword!
+    if (p.dualSword) {
+      drawBlade(p.swordAngle + Math.PI * 0.72, '#ffffff', '#f43f5e', 48);
+    }
+
+    ctx.restore();
+  }
+};
+
+})();
+
+/* === skills.js === */
+(() => {
+// The 3 Flashy Anime Sword Skills (Keqing & SAO Inspired!)
+// Skill 1: STELLAR BLINK (2-Part Lightning Stiletto Mark -> Teleport Cross-Cleave + Electro Infusion)
+// Skill 2: STARBURST WALTZ (Dual-Blade 8-Slash Omnidirectional Star-Blitz -> Vorpal Spiral Lance Finisher)
+// Skill 3: STARWARD ECLIPSE (Domain Cut-In -> 14 Frozen Dimensional Cuts + Phantom Clones -> Shattering Final Cleave)
+const AE = (window.AE = window.AE || {});
+
+AE.Skills = {
+  // =========================================================================
+  // SKILL 1: STELLAR BLINK (Keqing E — Stellar Restoration!)
+  // =========================================================================
+  triggerSkill1(player, input, boss, game) {
+    if (!player.canCancelIntoSkill()) return false;
+
+    // CAST 2: Recast while Stiletto is planted -> LIGHTNING BLINK + X-CROSS CLEAVE!
+    if (player.stiletto) {
+      this._executeBlinkCleave(player, boss, game);
+      return true;
+    }
+
+    // CAST 1: Throw Lightning Stiletto Mark
+    if (player.skill1Cd > 0) return false;
+    const aim = player.resolveAimAngle(input, boss);
+    player.facing = aim;
+    player.state = 'skill1';
+    player.stateTimer = 0;
+    player.stateDur = 0.16;
+    player.swordAngle = aim;
+    player.squashX = 1.32;
+    player.squashY = 0.78;
+
+    // Calculate target landing spot (slightly past boss if aimed near boss for classic teleport-through!)
+    let targetDist = 250;
+    if (boss && boss.alive) {
+      const toBoss = AE.angleTo(player.x, player.y, boss.x, boss.y);
+      const d = AE.dist(player.x, player.y, boss.x, boss.y);
+      if (Math.abs(AE.wrapAngle(toBoss - aim)) < 0.75 && d < 360) {
+        player.facing = toBoss;
+        targetDist = AE.clamp(d + 58, 120, 320);
+      }
+    }
+
+    const tx = player.x + Math.cos(player.facing) * targetDist;
+    const ty = player.y + Math.sin(player.facing) * targetDist;
+    const clamped = AE.clampToArena(tx, ty, 36);
+
+    player.stiletto = {
+      x: player.x + Math.cos(player.facing) * 26,
+      y: player.y + Math.sin(player.facing) * 26,
+      z: 34,
+      targetX: clamped.x,
+      targetY: clamped.y,
+      angle: player.facing,
+      flying: true,
+      hitBoss: false,
+      life: 4.5,
+      spin: 0,
+    };
+
+    AE.Audio.slash(1.45, false);
+    AE.Audio.lightning(false);
+    game.vfx.addThrustLance({
+      x: player.x,
+      y: player.y,
+      z: 32,
+      angle: player.facing,
+      length: 130,
+      width: 18,
+      color: '#c084fc',
+      accent: '#38bdf8',
+      dur: 0.16,
+    });
+    game.vfx.addAfterimage(player.getPoseSnapshot(), '#c084fc', 0.22, 0.55);
+    return true;
+  },
+
+  _executeBlinkCleave(player, boss, game) {
+    const st = player.stiletto;
+    const startX = player.x;
+    const startY = player.y;
+    const destX = st.x;
+    const destY = st.y;
+    const travelAngle = AE.angleTo(startX, startY, destX, destY);
+
+    // Spawn 5 rapid electric ghost silhouettes along the blink trajectory!
+    for (let i = 0; i < 5; i++) {
+      const u = i / 5;
+      const ghost = player.getPoseSnapshot();
+      ghost.x = AE.lerp(startX, destX, u);
+      ghost.y = AE.lerp(startY, destY, u);
+      ghost.z = 16 + Math.sin(u * Math.PI) * 24;
+      ghost.facing = travelAngle;
+      ghost.swordAngle = travelAngle + (i % 2 === 0 ? -1.1 : 1.1);
+      game.vfx.addAfterimage(ghost, i % 2 === 0 ? '#c084fc' : '#38bdf8', 0.34 - u * 0.04, 0.72);
+    }
+
+    // Jagged forked lightning bolt connecting origin -> destination!
+    game.vfx.addLightning(startX, startY, 32, destX, destY, 34, {
+      color: '#c084fc',
+      width: 6.5,
+      dur: 0.34,
+      forks: 4,
+    });
+    game.vfx.addLightning(startX, startY, 28, destX, destY, 30, {
+      color: '#38bdf8',
+      width: 3.2,
+      dur: 0.26,
+      forks: 2,
+    });
+
+    // Teleport player!
+    player.x = destX;
+    player.y = destY;
+    player.z = 12;
+    player.vz = -160;
+    player.vx = Math.cos(travelAngle) * 140;
+    player.vy = Math.sin(travelAngle) * 140;
+    player.facing = boss && boss.alive ? AE.angleTo(destX, destY, boss.x, boss.y) : travelAngle;
+    player.invulnTimer = Math.max(player.invulnTimer, 0.42);
+    player.electroInfuse = 6.0; // Electro-Starlight sword infusion!
+    player.stiletto = null;
+    player.skill1Cd = player.skill1MaxCd * player.cdrMult;
+    player.state = 'skill1';
+    player.stateTimer = 0;
+    player.stateDur = 0.22;
+    player.squashX = 1.38;
+    player.squashY = 0.74;
+    player.swordAngle = player.facing + 1.5;
+
+    // Colossal X-Shaped Electro Cross-Cleave + Dimensional X-Scars!
+    const cleaveX = boss && boss.alive && AE.dist(destX, destY, boss.x, boss.y) < 190
+      ? AE.lerp(destX, boss.x, 0.55)
+      : destX;
+    const cleaveY = boss && boss.alive && AE.dist(destX, destY, boss.x, boss.y) < 190
+      ? AE.lerp(destY, boss.y, 0.55)
+      : destY;
+
+    game.vfx.addSlashArc({
+      x: cleaveX,
+      y: cleaveY,
+      z: 34,
+      angle: player.facing,
+      span: 3.15,
+      dir: 1,
+      radius: 148,
+      thickness: 52,
+      tilt: 0.55,
+      color: '#c084fc',
+      accentColor: '#38bdf8',
+      dur: 0.34,
+    });
+    game.vfx.addSlashArc({
+      x: cleaveX,
+      y: cleaveY,
+      z: 34,
+      angle: player.facing + Math.PI * 0.15,
+      span: 3.15,
+      dir: -1,
+      radius: 142,
+      thickness: 48,
+      tilt: -0.55,
+      color: '#38bdf8',
+      accentColor: '#fde047',
+      dur: 0.34,
+    });
+
+    // Twin X dimensional cross-cuts & floor scars!
+    for (const ang of [travelAngle + 0.65, travelAngle - 0.65]) {
+      game.vfx.addDimSlash({
+        x1: cleaveX - Math.cos(ang) * 145,
+        y1: cleaveY - Math.sin(ang) * 145,
+        z1: 42,
+        x2: cleaveX + Math.cos(ang) * 145,
+        y2: cleaveY + Math.sin(ang) * 145,
+        z2: 24,
+        color: '#c084fc',
+        width: 7,
+        dur: 0.34,
+      });
+      game.vfx.addGroundScar(cleaveX, cleaveY, ang, 165, 9, '#c084fc');
+    }
+
+    game.vfx.addRing(cleaveX, cleaveY, 6, 18, 175, '#c084fc', 0.38, 6);
+    game.vfx.addRing(cleaveX, cleaveY, 16, 10, 115, '#38bdf8', 0.28, 4);
+    game.vfx.addGlint(cleaveX, cleaveY, 36, 72, '#ffffff', '#c084fc', 0.22, Math.PI * 0.25);
+    game.vfx.spawnSparks(cleaveX, cleaveY, 32, 26, '#c084fc', 420);
+    game.vfx.spawnSpeedLines(18, '#c084fc', 0.24);
+    game.vfx.triggerFlash(0.24, '#e9d5ff');
+    game.kickCamera(Math.cos(travelAngle) * 14, Math.sin(travelAngle) * 14, 12);
+    game.zoomPulse(1.06, 0.22);
+    AE.Audio.lightning(true);
+    AE.Audio.slash(0.92, true);
+
+    // Damage boss if near blink path OR arrival zone!
+    if (boss && boss.alive) {
+      const distDest = AE.dist(cleaveX, cleaveY, boss.x, boss.y);
+      const distMid = AE.dist((startX + destX) * 0.5, (startY + destY) * 0.5, boss.x, boss.y);
+      if (distDest < 185 || distMid < 140) {
+        const dmg = 128 * player.dmgMult * (player.perfectDodgeBuff > 0 ? 1.45 : 1);
+        game.applyDamageToBoss(dmg, {
+          crit: true,
+          stagger: 30,
+          color: '#d8b4fe',
+          hitstop: 0.068,
+          angle: travelAngle,
+          heavy: true,
+        });
+      }
+    }
+  },
+
+  updateStiletto(player, dt, boss, game) {
+    const st = player.stiletto;
+    if (!st) return;
+    st.life -= dt;
+    st.spin += dt * 11;
+
+    if (st.flying) {
+      const dx = st.targetX - st.x;
+      const dy = st.targetY - st.y;
+      const dist = Math.hypot(dx, dy);
+      const step = 1150 * dt;
+      if (dist <= step) {
+        st.x = st.targetX;
+        st.y = st.targetY;
+        st.flying = false;
+        game.vfx.addRing(st.x, st.y, 26, 8, 68, '#c084fc', 0.28, 4);
+        game.vfx.addGlint(st.x, st.y, 34, 42, '#ffffff', '#c084fc', 0.18, 0);
+        game.vfx.spawnSparks(st.x, st.y, 32, 10, '#c084fc', 240);
+      } else {
+        st.x += (dx / dist) * step;
+        st.y += (dy / dist) * step;
+        if (Math.random() < 0.75) {
+          game.vfx.spawnSparks(st.x, st.y, 32, 1, '#c084fc', 110);
+        }
+      }
+
+      // Piercing hit on throw!
+      if (!st.hitBoss && boss && boss.alive && AE.dist(st.x, st.y, boss.x, boss.y) < boss.radius + 32) {
+        st.hitBoss = true;
+        game.applyDamageToBoss(42 * player.dmgMult, {
+          crit: false,
+          stagger: 10,
+          color: '#c084fc',
+          hitstop: 0.025,
+          angle: st.angle,
+        });
+      }
+    } else if (Math.random() < dt * 10) {
+      game.vfx.spawnSparks(st.x, st.y, st.z, 1, '#c084fc', 90);
+    }
+
+    if (st.life <= 0) {
+      player.stiletto = null;
+      player.skill1Cd = player.skill1MaxCd * 0.55 * player.cdrMult;
+    }
+  },
+
+  drawStiletto(player, ctx, cam, vw, vh, time) {
+    const st = player.stiletto;
+    if (!st) return;
+    const zScale = cam.zoom;
+    const pPos = AE.project(player.x, player.y, player.z + 28, cam, vw, vh);
+    const sPos = AE.project(st.x, st.y, st.z + Math.sin(time * 7) * 4, cam, vw, vh);
+    const foot = AE.project(st.x, st.y, 2, cam, vw, vh);
+
+    ctx.save();
+    // Crackling violet electric tether back to swordsman!
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.55)';
+    ctx.lineWidth = 2.2 * zScale;
+    ctx.shadowColor = '#c084fc';
+    ctx.shadowBlur = 12 * zScale;
+    ctx.beginPath();
+    const segs = 9;
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const jitter = i === 0 || i === segs ? 0 : Math.sin(time * 38 + i * 2.7) * 7 * zScale;
+      const tx = AE.lerp(pPos.x, sPos.x, u) + jitter;
+      const ty = AE.lerp(pPos.y, sPos.y, u) - Math.sin(u * Math.PI) * 8 * zScale;
+      if (i === 0) ctx.moveTo(tx, ty);
+      else ctx.lineTo(tx, ty);
+    }
+    ctx.stroke();
+
+    // Rotating Arcane Star Sigil on the floor under the Stiletto
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
+    ctx.lineWidth = 2 * zScale;
+    ctx.beginPath();
+    ctx.ellipse(foot.x, foot.y, 32 * zScale, 32 * AE.ISO_Y * zScale, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Floating Glowing Lightning Stiletto Sword-Kunai
+    ctx.translate(sPos.x, sPos.y);
+    ctx.rotate(st.flying ? st.angle : Math.sin(time * 5) * 0.14 - Math.PI * 0.5);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 2.5 * zScale;
+    ctx.shadowBlur = 18 * zScale;
+    ctx.beginPath();
+    ctx.moveTo(22 * zScale, 0);
+    ctx.lineTo(0, 7 * zScale);
+    ctx.lineTo(-14 * zScale, 0);
+    ctx.lineTo(0, -7 * zScale);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  },
+
+  // =========================================================================
+  // SKILL 2: STARBURST WALTZ (SAO Starburst Stream + Vorpal Spiral Lance!)
+  // =========================================================================
+  triggerSkill2(player, input, boss, game) {
+    if (!player.canCancelIntoSkill() || player.skill2Cd > 0) return false;
+    player.skill2Cd = player.skill2MaxCd * player.cdrMult;
+    player.state = 'skill2';
+    player.stateTimer = 0;
+    player.invulnTimer = Math.max(player.invulnTimer, 1.42);
+    player.dualSword = true; // Materialize SAO Second Spectral Blade!
+
+    const aim = player.resolveAimAngle(input, boss);
+    const anchorX = boss && boss.alive && AE.dist(player.x, player.y, boss.x, boss.y) < 380
+      ? boss.x
+      : player.x + Math.cos(aim) * 145;
+    const anchorY = boss && boss.alive && AE.dist(player.x, player.y, boss.x, boss.y) < 380
+      ? boss.y
+      : player.y + Math.sin(aim) * 145;
+
+    // 8-point Starburst flanking vertices around the target!
+    const starAngles = [0.2, 2.75, -1.0, 1.65, -2.5, 0.7, -1.9, 2.2];
+    player.skillData = {
+      phase: 'flurry', // flurry -> windup -> vorpal -> recover
+      anchorX,
+      anchorY,
+      hitIndex: 0,
+      hitCount: 8,
+      stepTimer: 0,
+      starAngles,
+      vorpalDir: aim,
+      vorpalStart: null,
+      vorpalEnd: null,
+      vorpalHitDone: false,
+    };
+
+    AE.Audio.slash(1.3, true);
+    game.vfx.triggerCutIn('STARBURST WALTZ', 'DUAL-BLADE 8-HIT BLITZ', '#38bdf8');
+    game.vfx.addGlint(player.x, player.y, 32, 56, '#ffffff', '#38bdf8', 0.2, 0);
+    game.vfx.addRing(player.x, player.y, 12, 12, 95, '#38bdf8', 0.28, 4);
+    game.zoomPulse(1.07, 1.25);
+    return true;
+  },
+
+  // =========================================================================
+  // SKILL 3 (ULTIMATE): STARWARD ECLIPSE (Keqing Q + Dimensional Omnislash!)
+  // =========================================================================
+  triggerSkill3(player, input, boss, game) {
+    if (!player.canCancelIntoSkill()) return false;
+    if (player.skill3Cd > 0 || player.ultEnergy < player.maxUlt) return false;
+
+    player.ultEnergy = 0;
+    player.skill3Cd = player.skill3MaxCd * player.cdrMult;
+    player.state = 'skill3';
+    player.stateTimer = 0;
+    player.invulnTimer = Math.max(player.invulnTimer, 2.15);
+    player.vx = 0;
+    player.vy = 0;
+
+    const cx = boss && boss.alive ? boss.x : player.x + Math.cos(player.facing) * 110;
+    const cy = boss && boss.alive ? boss.y : player.y + Math.sin(player.facing) * 110;
+
+    player.skillData = {
+      phase: 'cutin', // cutin -> storm -> suspense -> shatter -> land
+      cx,
+      cy,
+      cutsDone: 0,
+      cutsTotal: 14,
+      cutTimer: 0,
+      lastEnd: { x: player.x, y: player.y },
+    };
+
+    AE.Audio.ultCutIn();
+    game.vfx.domainTarget = 1.0;
+    game.vfx.triggerCutIn('STARWARD ECLIPSE', 'DIMENSIONAL OMNISLASH', '#fde047');
+    game.vfx.triggerFlash(0.28, '#e0e7ff');
+    game.vfx.addRing(player.x, player.y, 4, 15, 220, '#fde047', 0.45, 5);
+    game.vfx.addRing(cx, cy, 4, 240, 45, '#a78bfa', 0.42, 4);
+    game.zoomPulse(1.18, 1.65);
+    return true;
+  },
+
+  // =========================================================================
+  // ACTIVE SKILL STATE MACHINE TICK
+  // =========================================================================
+  updateActiveSkill(player, dt, boss, game) {
+    player.stateTimer += dt;
+
+    if (player.state === 'skill1') {
+      player.x += player.vx * dt;
+      player.y += player.vy * dt;
+      player.vx *= Math.pow(0.01, dt);
+      player.vy *= Math.pow(0.01, dt);
+      if (player.z > 0) {
+        player.z = Math.max(0, player.z + player.vz * dt);
+      }
+      if (player.stateTimer >= player.stateDur) {
+        player.state = 'idle';
+        player.z = 0;
+      }
+      return;
+    }
+
+    if (player.state === 'skill2') {
+      this._tickSkill2(player, dt, boss, game);
+      return;
+    }
+
+    if (player.state === 'skill3') {
+      this._tickSkill3(player, dt, boss, game);
+    }
+  },
+
+  _tickSkill2(player, dt, boss, game) {
+    const d = player.skillData;
+    if (boss && boss.alive) {
+      d.anchorX = AE.lerp(d.anchorX, boss.x, Math.min(1, dt * 10));
+      d.anchorY = AE.lerp(d.anchorY, boss.y, Math.min(1, dt * 10));
+    }
+
+    if (d.phase === 'flurry') {
+      d.stepTimer -= dt;
+      if (d.stepTimer <= 0) {
+        if (d.hitIndex < d.hitCount) {
+          const i = d.hitIndex++;
+          d.stepTimer = 0.105;
+
+          const prevX = player.x;
+          const prevY = player.y;
+          const ang = d.starAngles[i % d.starAngles.length];
+          const rad = 84 + (i % 2) * 20;
+          const pos = AE.clampToArena(d.anchorX + Math.cos(ang) * rad, d.anchorY + Math.sin(ang) * rad, 34);
+          const toCenter = AE.angleTo(pos.x, pos.y, d.anchorX, d.anchorY);
+
+          // Warp swordsman to next star vertex leaving a dual-blade ghost at previous spot!
+          const col = i % 2 === 0 ? '#38bdf8' : '#f43f5e';
+          const accent = i % 2 === 0 ? '#a78bfa' : '#fde047';
+          game.vfx.addAfterimage(player.getPoseSnapshot(), col, 0.36, 0.78);
+
+          // High-speed streak line between star vertices
+          game.vfx.addDimSlash({
+            x1: prevX,
+            y1: prevY,
+            z1: 28,
+            x2: pos.x,
+            y2: pos.y,
+            z2: 28,
+            color: col,
+            width: 4.2,
+            dur: 0.28,
+          });
+
+          player.x = pos.x;
+          player.y = pos.y;
+          player.z = 8 + (i % 3) * 8;
+          player.facing = toCenter;
+          player.swordAngle = toCenter + (i % 2 === 0 ? 1.55 : -1.55);
+          player.squashX = 1.3;
+          player.squashY = 0.78;
+
+          // Dazzling alternating twin crescent slashes cutting straight through the boss!
+          game.vfx.addSlashArc({
+            x: AE.lerp(pos.x, d.anchorX, 0.45),
+            y: AE.lerp(pos.y, d.anchorY, 0.45),
+            z: 30 + (i % 3) * 8,
+            angle: toCenter,
+            span: 2.85,
+            dir: i % 2 === 0 ? 1 : -1,
+            radius: 126,
+            thickness: 44,
+            tilt: i % 2 === 0 ? 0.58 : -0.58,
+            color: col,
+            accentColor: accent,
+            dur: 0.28,
+          });
+
+          AE.Audio.slash(1.05 + i * 0.09, i === d.hitCount - 1);
+          game.kickCamera(Math.cos(toCenter) * 6, Math.sin(toCenter) * 6, 6);
+
+          if (boss && boss.alive && AE.dist(d.anchorX, d.anchorY, boss.x, boss.y) < 175) {
+            game.applyDamageToBoss(32 * player.dmgMult, {
+              crit: i % 2 === 1,
+              stagger: 6,
+              color: col,
+              hitstop: 0.018,
+              angle: toCenter,
+            });
+          }
+        } else {
+          // Transition to Vorpal Spiral Lance Windup!
+          d.phase = 'windup';
+          d.stepTimer = 0.16;
+          const backAng = AE.angleTo(d.anchorX, d.anchorY, player.x, player.y);
+          const launch = AE.clampToArena(d.anchorX + Math.cos(backAng) * 165, d.anchorY + Math.sin(backAng) * 165, 34);
+          game.vfx.addAfterimage(player.getPoseSnapshot(), '#38bdf8', 0.3, 0.7);
+          player.x = launch.x;
+          player.y = launch.y;
+          player.z = 6;
+          d.vorpalDir = AE.angleTo(launch.x, launch.y, d.anchorX, d.anchorY);
+          player.facing = d.vorpalDir;
+          player.swordAngle = d.vorpalDir;
+          player.squashX = 0.72;
+          player.squashY = 1.32;
+          game.vfx.addRing(player.x, player.y, 20, 95, 10, '#fde047', 0.18, 4);
+          game.vfx.addGlint(player.x, player.y, 28, 46, '#ffffff', '#fde047', 0.16, 0);
+        }
+      }
+    } else if (d.phase === 'windup') {
+      d.stepTimer -= dt;
+      if (d.stepTimer <= 0) {
+        // LAUNCH VORPAL SPIRAL LANCE RIGHT THROUGH THE BOSS!
+        d.phase = 'vorpal';
+        d.stepTimer = 0.18;
+        d.vorpalStart = { x: player.x, y: player.y };
+        const end = AE.clampToArena(
+          d.anchorX + Math.cos(d.vorpalDir) * 175,
+          d.anchorY + Math.sin(d.vorpalDir) * 175,
+          34
+        );
+        d.vorpalEnd = end;
+        d.vorpalHitDone = false;
+
+        AE.Audio.slash(0.75, true);
+        AE.Audio.lightning(true);
+        game.vfx.addThrustLance({
+          x: d.vorpalStart.x,
+          y: d.vorpalStart.y,
+          z: 30,
+          angle: d.vorpalDir,
+          length: AE.dist(d.vorpalStart.x, d.vorpalStart.y, end.x, end.y) + 60,
+          width: 48,
+          color: '#38bdf8',
+          accent: '#fde047',
+          spiral: true,
+          dur: 0.38,
+        });
+        game.vfx.addGroundScar(
+          (d.vorpalStart.x + end.x) * 0.5,
+          (d.vorpalStart.y + end.y) * 0.5,
+          d.vorpalDir,
+          280,
+          12,
+          '#38bdf8'
+        );
+        game.vfx.spawnSpeedLines(26, '#fde047', 0.3);
+        game.vfx.triggerFlash(0.26, '#e0f2fe');
+      }
+    } else if (d.phase === 'vorpal') {
+      d.stepTimer -= dt;
+      const u = AE.clamp(1 - d.stepTimer / 0.18, 0, 1);
+      const e = AE.easeOutExpo(u);
+      player.x = AE.lerp(d.vorpalStart.x, d.vorpalEnd.x, e);
+      player.y = AE.lerp(d.vorpalStart.y, d.vorpalEnd.y, e);
+      player.z = Math.sin(u * Math.PI) * 18;
+      player.squashX = 1.45;
+      player.squashY = 0.68;
+      game.vfx.addAfterimage(player.getPoseSnapshot(), u < 0.5 ? '#38bdf8' : '#fde047', 0.34, 0.72);
+
+      if (!d.vorpalHitDone && u >= 0.35) {
+        d.vorpalHitDone = true;
+        if (boss && boss.alive && AE.dist(d.anchorX, d.anchorY, boss.x, boss.y) < 190) {
+          game.applyDamageToBoss(165 * player.dmgMult, {
+            crit: true,
+            stagger: 34,
+            color: '#fde047',
+            hitstop: 0.075,
+            angle: d.vorpalDir,
+            heavy: true,
+          });
+          game.vfx.addRing(boss.x, boss.y, 26, 20, 195, '#fde047', 0.4, 6);
+          game.vfx.addGlint(boss.x, boss.y, 44, 84, '#ffffff', '#fde047', 0.25, Math.PI * 0.25);
+          game.vfx.spawnSparks(boss.x, boss.y, 40, 28, '#fde047', 460);
+          game.kickCamera(Math.cos(d.vorpalDir) * 18, Math.sin(d.vorpalDir) * 18, 15);
+        }
+      }
+
+      if (d.stepTimer <= 0) {
+        player.z = 0;
+        player.dualSword = false;
+        player.state = 'idle';
+        player.skillData = null;
+      }
+    }
+  },
+
+  _tickSkill3(player, dt, boss, game) {
+    const d = player.skillData;
+    if (boss && boss.alive) {
+      d.cx = AE.lerp(d.cx, boss.x, Math.min(1, dt * 6));
+      d.cy = AE.lerp(d.cy, boss.y, Math.min(1, dt * 6));
+    }
+
+    if (d.phase === 'cutin') {
+      player.squashX = 0.84;
+      player.squashY = 1.22;
+      if (player.stateTimer >= 0.28) {
+        // VANISH INTO PURE STARLIGHT!
+        d.phase = 'storm';
+        d.cutTimer = 0;
+        player.hidden = true;
+        game.vfx.addGlint(player.x, player.y, 32, 85, '#ffffff', '#fde047', 0.24, 0);
+        game.vfx.spawnSparks(player.x, player.y, 30, 20, '#fde047', 340);
+        game.vfx.addAfterimage(player.getPoseSnapshot(), '#fde047', 0.4, 0.85);
+      }
+    } else if (d.phase === 'storm') {
+      d.cutTimer -= dt;
+      if (d.cutTimer <= 0) {
+        if (d.cutsDone < d.cutsTotal) {
+          const i = d.cutsDone++;
+          d.cutTimer = 0.062;
+
+          // Screen-spanning geometric slash cutting through boss!
+          const a = (i * 2.39996) + AE.rand(-0.22, 0.22); // Golden-angle distribution for crisp star web!
+          const spread = 240 + (i % 3) * 45;
+          const offX = AE.rand(-34, 34);
+          const offY = AE.rand(-24, 24);
+          const x1 = d.cx + offX - Math.cos(a) * spread;
+          const y1 = d.cy + offY - Math.sin(a) * spread;
+          const x2 = d.cx + offX + Math.cos(a) * spread;
+          const y2 = d.cy + offY + Math.sin(a) * spread;
+          const z1 = AE.rand(18, 72);
+          const z2 = AE.rand(18, 72);
+
+          const palette = ['#c084fc', '#38bdf8', '#fde047'];
+          const col = palette[i % 3];
+
+          game.vfx.addDimSlash({
+            x1,
+            y1,
+            z1,
+            x2,
+            y2,
+            z2,
+            color: col,
+            width: 5.5 + (i % 2) * 2,
+            dur: 0.9,
+            stayFrozen: true,
+          });
+
+          // Flash a dramatic Phantom Swordsman Clone at slash endpoint!
+          if (i % 2 === 0) {
+            const clampedEnd = AE.clampToArena(
+              d.cx + Math.cos(a) * 140,
+              d.cy + Math.sin(a) * 140,
+              32
+            );
+            const ghost = player.getPoseSnapshot();
+            ghost.x = clampedEnd.x;
+            ghost.y = clampedEnd.y;
+            ghost.z = AE.rand(12, 48);
+            ghost.facing = a + Math.PI;
+            ghost.swordAngle = a + Math.PI + 0.9;
+            ghost.dualSword = false;
+            game.vfx.addAfterimage(ghost, col, 0.36, 0.82);
+
+            game.vfx.addLightning(d.lastEnd.x, d.lastEnd.y, 38, clampedEnd.x, clampedEnd.y, ghost.z + 24, {
+              color: col,
+              width: 2.6,
+              dur: 0.22,
+            });
+            d.lastEnd = clampedEnd;
+          }
+
+          AE.Audio.slash(1.15 + i * 0.06, false);
+          game.kickCamera(Math.cos(a) * 5, Math.sin(a) * 5, 5);
+
+          if (boss && boss.alive) {
+            game.applyDamageToBoss(26 * player.dmgMult, {
+              crit: i % 3 === 2,
+              stagger: 3.5,
+              color: col,
+              hitstop: 0,
+              angle: a,
+              noUltGain: true,
+            });
+          }
+        } else {
+          // Dramatic 0.20s anime freeze-silence before Final Judgement Cleave!
+          d.phase = 'suspense';
+          d.cutTimer = 0.22;
+          game.zoomPulse(1.24, 0.24);
+          game.vfx.addGlint(d.cx, d.cy, 45, 92, '#ffffff', '#fde047', 0.22, Math.PI * 0.25);
+        }
+      }
+    } else if (d.phase === 'suspense') {
+      d.cutTimer -= dt;
+      if (d.cutTimer <= 0) {
+        // REAPPEAR HIGH OVERHEAD -> SHATTERING FINAL ECLIPSE CLEAVE!
+        d.phase = 'land';
+        d.cutTimer = 0.28;
+        player.hidden = false;
+        const land = AE.clampToArena(d.cx, d.cy + 78, 34);
+        player.x = land.x;
+        player.y = land.y;
+        player.z = 110;
+        player.facing = -Math.PI / 2;
+        player.swordAngle = -Math.PI / 2 + 2.2;
+        player.squashX = 1.42;
+        player.squashY = 0.68;
+
+        // SHATTER ALL 14 DIMENSIONAL CUTS SIMULTANEOUSLY!!
+        game.vfx.shatterAllDimSlashes();
+        game.vfx.domainTarget = 0;
+        game.vfx.triggerFlash(0.55, '#ffffff');
+        game.vfx.spawnSpeedLines(36, '#fde047', 0.42);
+        game.vfx.addSlashArc({
+          x: d.cx,
+          y: d.cy,
+          z: 42,
+          angle: -Math.PI / 2,
+          span: 3.6,
+          dir: 1,
+          radius: 185,
+          thickness: 68,
+          tilt: 0.95,
+          color: '#fde047',
+          accentColor: '#c084fc',
+          dur: 0.44,
+        });
+        game.vfx.addRing(d.cx, d.cy, 6, 20, 320, '#fde047', 0.52, 9);
+        game.vfx.addRing(d.cx, d.cy, 18, 12, 240, '#c084fc', 0.45, 6);
+        game.vfx.addGroundScar(d.cx, d.cy, -Math.PI / 2, 240, 14, '#fde047');
+        game.vfx.addGlint(d.cx, d.cy, 44, 130, '#ffffff', '#fde047', 0.3, 0);
+        game.vfx.spawnSparks(d.cx, d.cy, 42, 42, '#fde047', 520);
+
+        AE.Audio.ultShatter();
+        AE.Audio.bossSlam();
+        game.kickCamera(0, 24, 22);
+        game.zoomPulse(0.96, 0.25);
+
+        if (boss && boss.alive) {
+          game.applyDamageToBoss(275 * player.dmgMult, {
+            crit: true,
+            stagger: 55,
+            color: '#fde047',
+            hitstop: 0.11,
+            angle: -Math.PI / 2,
+            heavy: true,
+            noUltGain: true,
+          });
+        }
+      }
+    } else if (d.phase === 'land') {
+      d.cutTimer -= dt;
+      player.z = Math.max(0, player.z - 520 * dt);
+      player.swordAngle = AE.lerpAngle(player.swordAngle, -Math.PI / 2 - 1.4, Math.min(1, dt * 18));
+      if (d.cutTimer <= 0) {
+        player.z = 0;
+        player.state = 'idle';
+        player.skillData = null;
+      }
+    }
+  },
+};
+
+})();
+
+/* === boss.js === */
+(() => {
+// Aurelius, the Eclipse Sentinel — Articulated 2.5D Floating Armored Boss
+// Milestone 1: Full animated 2.5D visual rig, hit-react wobble, stagger gauge, idle menace.
+// Milestone 3 upgrades this class with full multi-phase telegraphed attack AI!
+const AE = (window.AE = window.AE || {});
+
+AE.Boss = class Boss {
+  constructor() {
+    this.reset(1);
+  }
+
+  reset(tier = 1) {
+    this.tier = tier;
+    this.name = tier === 1 ? 'AURELIUS, ECLIPSE SENTINEL' : `AURELIUS ASCENDED [MK.${tier}]`;
+    this.x = 0;
+    this.y = -110;
+    this.z = 16;
+    this.vx = 0;
+    this.vy = 0;
+    this.vz = 0;
+    this.radius = 44;
+    this.facing = Math.PI / 2;
+
+    this.maxHp = Math.round(2400 * (1 + (tier - 1) * 0.45));
+    this.hp = this.maxHp;
+    this.maxStagger = 180 + (tier - 1) * 40;
+    this.stagger = 0;
+    this.brokenTimer = 0; // Staggered vulnerability window (1.5x damage taken!)
+
+    this.phase = 1; // Phase 2 triggers at 50% HP
+    this.enraged = false;
+    this.alive = true;
+
+    // Animation & hit feedback
+    this.bobTime = 0;
+    this.hitFlash = 0;
+    this.hitShakeX = 0;
+    this.hitShakeY = 0;
+    this.weaponAngle = Math.PI * 0.75;
+    this.haloRot = 0;
+    this.eyeGlow = 0;
+
+    // AI state (activated in Milestone 3 via aiEnabled flag)
+    this.aiEnabled = false;
+    this.aiState = 'idle';
+    this.aiTimer = 1.4;
+    this.telegraphs = [];
+    this.hazards = [];
+    this.orbitBlades = [];
+  }
+
+  isThreateningNear(px, py, pad = 90) {
+    // Used for Perfect Dodge detection
+    for (const tg of this.telegraphs) {
+      if (tg.progress > 0.65) {
+        if (tg.type === 'circle' && AE.dist(px, py, tg.x, tg.y) < tg.radius + pad) return true;
+        if (tg.type === 'arc' && AE.dist(px, py, tg.x, tg.y) < tg.radius + pad) return true;
+        if (tg.type === 'line') return true;
+      }
+    }
+    return false;
+  }
+
+  takeDamage(amount, opts, game) {
+    if (!this.alive) return 0;
+    const mult = this.brokenTimer > 0 ? 1.55 : 1.0;
+    const finalDmg = amount * mult;
+    this.hp = Math.max(0, this.hp - finalDmg);
+    this.hitFlash = 0.11;
+    const push = opts.heavy ? 9 : 4.5;
+    this.hitShakeX = Math.cos(opts.angle || 0) * push;
+    this.hitShakeY = Math.sin(opts.angle || 0) * push;
+
+    // Build Stagger / Break bar
+    if (this.brokenTimer <= 0 && opts.stagger) {
+      this.stagger = Math.min(this.maxStagger, this.stagger + opts.stagger);
+      if (this.stagger >= this.maxStagger) {
+        this.stagger = 0;
+        this.brokenTimer = 4.2;
+        this.telegraphs.length = 0;
+        this.aiState = 'broken';
+        this.aiTimer = 4.2;
+        AE.Audio.breakGuard();
+        game.vfx.triggerHitstop(0.085);
+        game.vfx.triggerFlash(0.32, '#fde047');
+        game.vfx.addRing(this.x, this.y, 18, 20, 220, '#fde047', 0.48, 7);
+        game.vfx.spawnSparks(this.x, this.y, 44, 24, '#fde047', 380);
+        game.vfx.addDamageText(this.x, this.y, 92, 0, {
+          label: 'GUARD BROKEN! ×1.55',
+          color: '#fde047',
+          stroke: '#451a03',
+          scale: 1.4,
+          dur: 1.15,
+        });
+        if (game.player && game.player.hp > 0 && game.player.hp < game.player.maxHp) {
+          const heal = Math.min(18, game.player.maxHp - game.player.hp);
+          game.player.hp += heal;
+          game.vfx.addRing(game.player.x, game.player.y, 10, 10, 72, '#34d399', 0.36, 4);
+          game.vfx.addDamageText(game.player.x, game.player.y, 50, heal, {
+            label: `+${Math.round(heal)} HP`,
+            color: '#34d399',
+            stroke: '#064e3b',
+            scale: 1.1,
+          });
+        }
+      }
+    }
+
+    // Trigger Phase 2 Enrage at 50% HP (when AI active)
+    if (this.aiEnabled && this.phase === 1 && this.hp > 0 && this.hp <= this.maxHp * 0.5) {
+      this.enterPhase2(game);
+    }
+
+    if (this.hp <= 0) {
+      this.alive = false;
+      this.telegraphs.length = 0;
+      this.hazards.length = 0;
+      if (game.onBossDefeated) game.onBossDefeated();
+    }
+    return finalDmg;
+  }
+
+  enterPhase2(game) {
+    this.phase = 2;
+    this.enraged = true;
+    this.telegraphs.length = 0;
+    this.aiState = 'phase_shift';
+    this.aiTimer = 1.1;
+    AE.Audio.ultCutIn();
+    AE.Audio.bossSlam();
+    game.vfx.triggerHitstop(0.09);
+    game.vfx.triggerFlash(0.38, '#fb7185');
+    game.vfx.triggerCutIn('ECLIPSE AWAKENING', 'PHASE II — CRIMSON HALO', '#fb7185');
+    game.vfx.addRing(this.x, this.y, 16, 25, 340, '#fb7185', 0.6, 8);
+    game.vfx.spawnSparks(this.x, this.y, 48, 32, '#fb7185', 420);
+    game.kickCamera(0, 18);
+  }
+
+  update(dt, player, game) {
+    if (!this.alive) return;
+    this.bobTime += dt;
+    this.haloRot += dt * (this.enraged ? 2.4 : 1.1);
+    this.hitFlash = Math.max(0, this.hitFlash - dt);
+    this.hitShakeX = AE.lerp(this.hitShakeX, 0, Math.min(1, dt * 22));
+    this.hitShakeY = AE.lerp(this.hitShakeY, 0, Math.min(1, dt * 22));
+
+    if (this.brokenTimer > 0) {
+      this.brokenTimer = Math.max(0, this.brokenTimer - dt);
+      this.z = AE.lerp(this.z, 2, Math.min(1, dt * 10));
+      return;
+    }
+
+    // Idle hover & menacing tracking when AI is off (Milestone 1 & 2 showcase mode)
+    if (!this.aiEnabled) {
+      this.z = 18 + Math.sin(this.bobTime * 2.3) * 6;
+      this.facing = AE.lerpAngle(this.facing, AE.angleTo(this.x, this.y, player.x, player.y), Math.min(1, dt * 3));
+      this.weaponAngle = this.facing + 0.9 + Math.sin(this.bobTime * 1.8) * 0.12;
+      // Auto-refill HP in showcase mode if killed, or let Milestone 3 handle full victory loop
+      return;
+    }
+
+    // Milestone 3 AI hook
+    if (AE.BossAI) {
+      AE.BossAI.update(this, dt, player, game);
+    }
+  }
+
+  drawTelegraphs(ctx, cam, vw, vh) {
+    if (AE.BossAI && AE.BossAI.drawTelegraphs) {
+      AE.BossAI.drawTelegraphs(this, ctx, cam, vw, vh);
+    }
+  }
+
+  draw(ctx, cam, vw, vh) {
+    if (!this.alive) return;
+    const zScale = cam.zoom;
+    const bx = this.x + this.hitShakeX;
+    const by = this.y + this.hitShakeY;
+    const foot = AE.project(bx, by, 0, cam, vw, vh);
+    const body = AE.project(bx, by, this.z, cam, vw, vh);
+    const accent = this.brokenTimer > 0 ? '#fde047' : this.enraged ? '#fb7185' : '#f59e0b';
+    const core = this.hitFlash > 0 ? '#ffffff' : this.enraged ? '#3b0724' : '#1e1b3a';
+
+    ctx.save();
+
+    // 1. Ground shadow (clearly communicates 2.5D boss jump height!)
+    const sh = AE.clamp(1 - this.z / 260, 0.28, 1);
+    ctx.fillStyle = 'rgba(4, 6, 14, 0.58)';
+    ctx.beginPath();
+    ctx.ellipse(foot.x, foot.y + 4 * zScale, 46 * sh * zScale, 26 * sh * zScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Rotating Floating Eclipse Halo behind boss
+    const haloCenter = AE.project(bx, by, this.z + 64, cam, vw, vh);
+    ctx.save();
+    ctx.translate(haloCenter.x, haloCenter.y);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 3.2 * zScale;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 16 * zScale;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 38 * zScale, 15 * zScale, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Orbiting halo crown shards
+    for (let i = 0; i < 6; i++) {
+      const a = this.haloRot + (i * Math.PI) / 3;
+      const hx = Math.cos(a) * 40 * zScale;
+      const hy = Math.sin(a) * 16 * zScale;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(hx, hy, 3.2 * zScale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 3. Boss Armored Torso + Hovering Pauldrons + Mantle
+    ctx.save();
+    ctx.translate(body.x, body.y);
+    ctx.scale(zScale, zScale);
+    if (this.brokenTimer > 0) {
+      ctx.rotate(Math.sin(this.bobTime * 16) * 0.08 + 0.14);
+    }
+
+    // Flowing royal cape / tattered banners
+    ctx.fillStyle = this.hitFlash > 0 ? '#ffffff' : this.enraged ? '#881337' : '#312e81';
+    ctx.beginPath();
+    ctx.moveTo(-24, -44);
+    ctx.lineTo(24, -44);
+    ctx.lineTo(32 + Math.sin(this.bobTime * 4) * 4, 2);
+    ctx.lineTo(0, -8);
+    ctx.lineTo(-32 + Math.cos(this.bobTime * 4) * 4, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Main geometric armored chestplate
+    ctx.fillStyle = core;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -64);
+    ctx.lineTo(26, -46);
+    ctx.lineTo(18, -12);
+    ctx.lineTo(0, -4);
+    ctx.lineTo(-18, -12);
+    ctx.lineTo(-26, -46);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing Eclipse Core diamond in chest
+    ctx.fillStyle = accent;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(0, -46);
+    ctx.lineTo(9, -34);
+    ctx.lineTo(0, -22);
+    ctx.lineTo(-9, -34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Twin Hovering Geometric Pauldrons (bob independently!)
+    const pBob = Math.sin(this.bobTime * 3.4) * 3.5;
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = this.hitFlash > 0 ? '#ffffff' : '#272448';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(s * 24, -56 + pBob);
+      ctx.lineTo(s * 42, -48 + pBob);
+      ctx.lineTo(s * 36, -26 + pBob);
+      ctx.lineTo(s * 22, -34 + pBob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Crowned Sentinel Helm + Piercing Eye Slit
+    ctx.fillStyle = this.hitFlash > 0 ? '#ffffff' : '#0f172a';
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -82);
+    ctx.lineTo(14, -68);
+    ctx.lineTo(11, -54);
+    ctx.lineTo(0, -50);
+    ctx.lineTo(-11, -54);
+    ctx.lineTo(-14, -68);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing visor eye
+    ctx.fillStyle = this.brokenTimer > 0 ? '#94a3b8' : '#fef08a';
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 10;
+    ctx.fillRect(-7, -66, 14, 3.6);
+    ctx.restore();
+
+    // 4. Giant Boss Eclipse Greatsword
+    const wHand = AE.project(
+      bx + Math.cos(this.weaponAngle) * 28,
+      by + Math.sin(this.weaponAngle) * 28,
+      this.z + 32,
+      cam,
+      vw,
+      vh
+    );
+    const wTip = AE.project(
+      bx + Math.cos(this.weaponAngle) * 116,
+      by + Math.sin(this.weaponAngle) * 116,
+      this.z + 40,
+      cam,
+      vw,
+      vh
+    );
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 9 * zScale;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 14 * zScale;
+    ctx.beginPath();
+    ctx.moveTo(wHand.x, wHand.y);
+    ctx.lineTo(wTip.x, wTip.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.2 * zScale;
+    ctx.beginPath();
+    ctx.moveTo(wHand.x, wHand.y);
+    ctx.lineTo(wTip.x, wTip.y);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+};
+
+})();
+
+/* === bossAI.js === */
+(() => {
+// Aurelius, the Eclipse Sentinel — Full Multi-Phase Boss AI, Telegraphs & Hazards
+const AE = (window.AE = window.AE || {});
+
+AE.BossAI = {
+  update(boss, dt, player, game) {
+    // Update active lingering hazards (Starfall Light Pillars & Expanding Shock Rings)
+    for (let i = boss.hazards.length - 1; i >= 0; i--) {
+      const h = boss.hazards[i];
+      h.life -= dt;
+      if (h.type === 'wave') {
+        const prog = 1 - h.life / h.maxLife;
+        const rad = AE.lerp(h.rStart, h.rEnd, AE.easeOutCubic(prog));
+        h.curR = rad;
+        if (!h.hitPlayer && Math.abs(AE.dist(player.x, player.y, h.x, h.y) - rad) < 24 && player.z < 24) {
+          if (player.takeDamage(h.dmg, h.x, h.y, game)) h.hitPlayer = true;
+        }
+      } else if (h.type === 'pillar' && !h.hitPlayer && h.life > h.maxLife * 0.45) {
+        if (AE.dist(player.x, player.y, h.x, h.y) < h.radius) {
+          if (player.takeDamage(h.dmg, h.x, h.y, game)) h.hitPlayer = true;
+        }
+      }
+      if (h.life <= 0) boss.hazards.splice(i, 1);
+    }
+
+    // Phase shift dramatic hover pause
+    if (boss.aiState === 'phase_shift') {
+      boss.aiTimer -= dt;
+      boss.z = AE.lerp(boss.z, 54, Math.min(1, dt * 6));
+      if (boss.aiTimer <= 0) {
+        boss.aiState = 'stalk';
+        boss.aiTimer = 0.6;
+      }
+      return;
+    }
+
+    // Update telegraph fill animations
+    for (const tg of boss.telegraphs) {
+      tg.elapsed += dt;
+      tg.progress = AE.clamp(tg.elapsed / tg.dur, 0, 1);
+    }
+
+    const toPlayer = AE.angleTo(boss.x, boss.y, player.x, player.y);
+    const distP = AE.dist(boss.x, boss.y, player.x, player.y);
+    const speedMult = boss.enraged ? 1.28 : 1.0;
+
+    if (boss.aiState === 'idle' || boss.aiState === 'stalk') {
+      boss.z = AE.lerp(boss.z, 18 + Math.sin(boss.bobTime * 2.5) * 6, Math.min(1, dt * 8));
+      boss.facing = AE.lerpAngle(boss.facing, toPlayer, Math.min(1, dt * 5));
+      boss.weaponAngle = boss.facing + 0.95 + Math.sin(boss.bobTime * 2) * 0.1;
+
+      // Glide smoothly toward striking distance
+      if (distP > 135) {
+        const spd = (boss.enraged ? 155 : 118);
+        boss.x += Math.cos(toPlayer) * spd * dt;
+        boss.y += Math.sin(toPlayer) * spd * dt;
+        const c = AE.clampToArena(boss.x, boss.y, 56);
+        boss.x = c.x;
+        boss.y = c.y;
+      }
+
+      boss.aiTimer -= dt * speedMult;
+      if (boss.aiTimer <= 0) {
+        this._pickNextAttack(boss, player, distP, game);
+      }
+      return;
+    }
+
+    // ---- ATTACK 1: ECLIPSE GREATSWORD CLEAVE (Double-sweep in Phase 2!) ----
+    if (boss.aiState === 'cleave_windup') {
+      const tg = boss.telegraphs[0];
+      boss.facing = AE.lerpAngle(boss.facing, toPlayer, Math.min(1, dt * 2.2));
+      if (tg) {
+        tg.x = boss.x;
+        tg.y = boss.y;
+        tg.angle = boss.facing;
+      }
+      boss.weaponAngle = boss.facing - 1.85 * (boss._cleaveDir || 1);
+      boss.aiTimer -= dt;
+      if (boss.aiTimer <= 0) {
+        this._execCleave(boss, player, game);
+      }
+      return;
+    }
+
+    // ---- ATTACK 2: 2.5D METEOR LEAP SLAM ----
+    if (boss.aiState === 'meteor_rise') {
+      boss.aiTimer -= dt;
+      boss.z = AE.lerp(boss.z, 220, Math.min(1, dt * 9));
+      const tg = boss.telegraphs[0];
+      if (tg && tg.progress < 0.72) {
+        // Gently tracks player early, then locks fair!
+        tg.x = AE.lerp(tg.x, player.x, Math.min(1, dt * 4.2));
+        tg.y = AE.lerp(tg.y, player.y, Math.min(1, dt * 4.2));
+        const cl = AE.clampToArena(tg.x, tg.y, 70);
+        tg.x = cl.x;
+        tg.y = cl.y;
+        boss.x = AE.lerp(boss.x, tg.x, Math.min(1, dt * 6));
+        boss.y = AE.lerp(boss.y, tg.y, Math.min(1, dt * 6));
+      }
+      boss.weaponAngle += dt * 10;
+      if (boss.aiTimer <= 0) {
+        boss.aiState = 'meteor_drop';
+        boss.aiTimer = 0.14;
+      }
+      return;
+    }
+
+    if (boss.aiState === 'meteor_drop') {
+      boss.aiTimer -= dt;
+      boss.z = Math.max(12, boss.z - 1600 * dt);
+      if (boss.aiTimer <= 0) {
+        const tg = boss.telegraphs[0];
+        const sx = tg ? tg.x : boss.x;
+        const sy = tg ? tg.y : boss.y;
+        boss.x = sx;
+        boss.y = sy;
+        boss.z = 14;
+        boss.telegraphs.length = 0;
+
+        AE.Audio.bossSlam();
+        game.kickCamera(0, 18, 16);
+        game.vfx.addRing(sx, sy, 4, 15, 165, '#fb7185', 0.42, 7);
+        game.vfx.addGroundScar(sx, sy, 0, 130, 11, '#fb7185');
+        game.vfx.addGroundScar(sx, sy, Math.PI * 0.5, 130, 11, '#f59e0b');
+        game.vfx.spawnSparks(sx, sy, 14, 24, '#f97316', 380);
+
+        if (AE.dist(player.x, player.y, sx, sy) < 138 && player.z < 30) {
+          player.takeDamage(24, sx, sy, game);
+        }
+
+        // Spawn Dodgeable Expanding Shockwave Ring!
+        boss.hazards.push({
+          type: 'wave',
+          x: sx,
+          y: sy,
+          rStart: 45,
+          rEnd: boss.enraged ? 340 : 275,
+          curR: 45,
+          dmg: 16,
+          life: 0.72,
+          maxLife: 0.72,
+          color: boss.enraged ? '#fb7185' : '#f59e0b',
+          hitPlayer: false,
+        });
+
+        boss.aiState = 'recover';
+        boss.aiTimer = boss.enraged ? 0.65 : 0.95;
+      }
+      return;
+    }
+
+    // ---- ATTACK 3: CRIMSON BLADE RUSH ----
+    if (boss.aiState === 'rush_windup') {
+      boss.aiTimer -= dt;
+      const tg = boss.telegraphs[0];
+      if (tg && tg.progress < 0.55) {
+        tg.angle = AE.lerpAngle(tg.angle, toPlayer, Math.min(1, dt * 4));
+        boss.facing = tg.angle;
+      }
+      boss.weaponAngle = boss.facing + Math.PI;
+      if (boss.aiTimer <= 0 && tg) {
+        boss.aiState = 'rush_exec';
+        boss.aiTimer = 0.24;
+        boss._rushStart = { x: boss.x, y: boss.y };
+        const end = AE.clampToArena(
+          boss.x + Math.cos(tg.angle) * tg.length,
+          boss.y + Math.sin(tg.angle) * tg.length,
+          54
+        );
+        boss._rushEnd = end;
+        boss._rushAngle = tg.angle;
+        boss._rushHit = false;
+        boss.telegraphs.length = 0;
+        AE.Audio.slash(0.65, true);
+        game.vfx.addThrustLance({
+          x: boss.x,
+          y: boss.y,
+          z: 34,
+          angle: tg.angle,
+          length: AE.dist(boss.x, boss.y, end.x, end.y) + 40,
+          width: 44,
+          color: '#fb7185',
+          accent: '#fde047',
+          dur: 0.3,
+        });
+        game.vfx.addGroundScar(
+          (boss.x + end.x) * 0.5,
+          (boss.y + end.y) * 0.5,
+          tg.angle,
+          AE.dist(boss.x, boss.y, end.x, end.y),
+          12,
+          '#fb7185'
+        );
+      }
+      return;
+    }
+
+    if (boss.aiState === 'rush_exec') {
+      boss.aiTimer -= dt;
+      const u = AE.clamp(1 - boss.aiTimer / 0.24, 0, 1);
+      boss.x = AE.lerp(boss._rushStart.x, boss._rushEnd.x, AE.easeOutExpo(u));
+      boss.y = AE.lerp(boss._rushStart.y, boss._rushEnd.y, AE.easeOutExpo(u));
+      boss.weaponAngle = boss._rushAngle;
+      if (!boss._rushHit && AE.dist(player.x, player.y, boss.x, boss.y) < 76) {
+        if (player.takeDamage(22, boss.x, boss.y, game)) boss._rushHit = true;
+      }
+      if (boss.aiTimer <= 0) {
+        boss.aiState = 'recover';
+        boss.aiTimer = boss.enraged ? 0.55 : 0.85;
+      }
+      return;
+    }
+
+    // ---- ATTACK 4: STARFALL LIGHT PILLARS ----
+    if (boss.aiState === 'pillars_windup') {
+      boss.aiTimer -= dt;
+      boss.z = AE.lerp(boss.z, 46, Math.min(1, dt * 6));
+      boss.weaponAngle = -Math.PI / 2;
+      if (boss.aiTimer <= 0) {
+        AE.Audio.lightning(true);
+        game.kickCamera(0, 10, 10);
+        for (const tg of boss.telegraphs) {
+          boss.hazards.push({
+            type: 'pillar',
+            x: tg.x,
+            y: tg.y,
+            radius: tg.radius,
+            dmg: 20,
+            life: 0.42,
+            maxLife: 0.42,
+            color: boss.enraged ? '#fb7185' : '#fbbf24',
+            hitPlayer: false,
+          });
+          game.vfx.addRing(tg.x, tg.y, 4, 12, tg.radius * 1.25, '#fde047', 0.35, 5);
+          game.vfx.spawnSparks(tg.x, tg.y, 26, 10, '#fde047', 260);
+        }
+        boss.telegraphs.length = 0;
+        boss.aiState = 'recover';
+        boss.aiTimer = boss.enraged ? 0.65 : 0.9;
+      }
+      return;
+    }
+
+    // ---- RECOVER WINDOW (Rewarding opening for player combos!) ----
+    if (boss.aiState === 'recover') {
+      boss.z = AE.lerp(boss.z, 18, Math.min(1, dt * 8));
+      boss.aiTimer -= dt;
+      if (boss.aiTimer <= 0) {
+        boss.aiState = 'stalk';
+        boss.aiTimer = boss.enraged ? 0.72 : 1.05;
+      }
+    }
+  },
+
+  _pickNextAttack(boss, player, distP, game) {
+    const roll = Math.random();
+    AE.Audio.telegraph();
+
+    if (distP < 185 && roll < 0.46) {
+      // Attack 1: Wide Eclipse Greatsword Cleave
+      boss._cleaveDir = 1;
+      boss._cleavesLeft = boss.enraged ? 2 : 1;
+      this._startCleaveWindup(boss, player);
+    } else if (roll < 0.68) {
+      // Attack 2: 2.5D Meteor Leap Slam!
+      const dur = boss.enraged ? 0.78 : 0.94;
+      boss.aiState = 'meteor_rise';
+      boss.aiTimer = dur;
+      boss.telegraphs = [
+        { type: 'circle', x: player.x, y: player.y, radius: 132, elapsed: 0, dur, progress: 0 },
+      ];
+    } else if (roll < 0.85) {
+      // Attack 3: Crimson Blade Rush
+      const dur = boss.enraged ? 0.62 : 0.76;
+      const ang = AE.angleTo(boss.x, boss.y, player.x, player.y);
+      boss.aiState = 'rush_windup';
+      boss.aiTimer = dur;
+      boss.telegraphs = [
+        { type: 'line', x: boss.x, y: boss.y, angle: ang, length: 390, width: 66, elapsed: 0, dur, progress: 0 },
+      ];
+    } else {
+      // Attack 4: Starfall Light Pillars (player spot + cross ring!)
+      const dur = boss.enraged ? 0.78 : 0.92;
+      boss.aiState = 'pillars_windup';
+      boss.aiTimer = dur;
+      const tgs = [{ type: 'circle', x: player.x, y: player.y, radius: 74, elapsed: 0, dur, progress: 0 }];
+      const count = boss.enraged ? 5 : 4;
+      const baseA = Math.random() * Math.PI * 2;
+      for (let i = 0; i < count; i++) {
+        const a = baseA + (i / count) * Math.PI * 2;
+        const pos = AE.clampToArena(player.x + Math.cos(a) * 165, player.y + Math.sin(a) * 165, 65);
+        tgs.push({ type: 'circle', x: pos.x, y: pos.y, radius: 72, elapsed: 0, dur, progress: 0 });
+      }
+      boss.telegraphs = tgs;
+    }
+  },
+
+  _startCleaveWindup(boss, player) {
+    const dur = boss.enraged ? 0.56 : 0.7;
+    const ang = AE.angleTo(boss.x, boss.y, player.x, player.y);
+    boss.facing = ang;
+    boss.aiState = 'cleave_windup';
+    boss.aiTimer = dur;
+    boss.telegraphs = [
+      { type: 'arc', x: boss.x, y: boss.y, angle: ang, span: 2.35, radius: 185, elapsed: 0, dur, progress: 0 },
+    ];
+  },
+
+  _execCleave(boss, player, game) {
+    const dir = boss._cleaveDir || 1;
+    const ang = boss.facing;
+    boss.telegraphs.length = 0;
+    boss.weaponAngle = ang + 1.85 * dir;
+
+    AE.Audio.slash(0.68, true);
+    game.kickCamera(Math.cos(ang) * 10, Math.sin(ang) * 10, 10);
+    game.vfx.addSlashArc({
+      x: boss.x,
+      y: boss.y,
+      z: 34,
+      angle: ang,
+      span: 2.55,
+      dir,
+      radius: 185,
+      thickness: 58,
+      tilt: 0.25 * dir,
+      color: boss.enraged ? '#fb7185' : '#f97316',
+      accentColor: '#fde047',
+      dur: 0.3,
+    });
+
+    const d = AE.dist(boss.x, boss.y, player.x, player.y);
+    const toP = AE.angleTo(boss.x, boss.y, player.x, player.y);
+    if (d < 192 && Math.abs(AE.wrapAngle(toP - ang)) < 1.32) {
+      player.takeDamage(20, boss.x, boss.y, game);
+    }
+
+    boss._cleavesLeft = (boss._cleavesLeft || 1) - 1;
+    if (boss._cleavesLeft > 0) {
+      boss._cleaveDir = -dir;
+      this._startCleaveWindup(boss, player);
+    } else {
+      boss.aiState = 'recover';
+      boss.aiTimer = boss.enraged ? 0.58 : 0.85;
+    }
+  },
+
+  drawTelegraphs(boss, ctx, cam, vw, vh) {
+    const zScale = cam.zoom;
+    const fillCol = boss.enraged ? 'rgba(244, 63, 94, 0.22)' : 'rgba(245, 158, 11, 0.2)';
+    const fillHot = boss.enraged ? 'rgba(251, 113, 133, 0.44)' : 'rgba(251, 191, 36, 0.42)';
+    const strokeCol = boss.enraged ? '#fb7185' : '#fbbf24';
+
+    // 1. Ground Telegraphs (crisp red/gold fill-up warnings!)
+    for (const tg of boss.telegraphs) {
+      ctx.save();
+      if (tg.type === 'circle') {
+        const c = AE.project(tg.x, tg.y, 2, cam, vw, vh);
+        const rx = tg.radius * zScale;
+        const ry = tg.radius * AE.ISO_Y * zScale;
+        ctx.fillStyle = fillCol;
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Filling danger progress ellipse
+        ctx.fillStyle = fillHot;
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, rx * tg.progress, ry * tg.progress, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 2.4 * zScale;
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (tg.type === 'arc') {
+        const steps = 18;
+        const start = tg.angle - tg.span * 0.5;
+        const drawFan = (r, color) => {
+          const c = AE.project(tg.x, tg.y, 2, cam, vw, vh);
+          ctx.beginPath();
+          ctx.moveTo(c.x, c.y);
+          for (let i = 0; i <= steps; i++) {
+            const a = start + (i / steps) * tg.span;
+            const pt = AE.project(tg.x + Math.cos(a) * r, tg.y + Math.sin(a) * r, 2, cam, vw, vh);
+            ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = color;
+          ctx.fill();
+        };
+        drawFan(tg.radius, fillCol);
+        drawFan(tg.radius * tg.progress, fillHot);
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 2.4 * zScale;
+        ctx.stroke();
+      } else if (tg.type === 'line') {
+        const cos = Math.cos(tg.angle);
+        const sin = Math.sin(tg.angle);
+        const nx = -sin * tg.width * 0.5;
+        const ny = cos * tg.width * 0.5;
+        const drawLane = (len, color) => {
+          const p1 = AE.project(tg.x + nx, tg.y + ny, 2, cam, vw, vh);
+          const p2 = AE.project(tg.x + cos * len + nx, tg.y + sin * len + ny, 2, cam, vw, vh);
+          const p3 = AE.project(tg.x + cos * len - nx, tg.y + sin * len - ny, 2, cam, vw, vh);
+          const p4 = AE.project(tg.x - nx, tg.y - ny, 2, cam, vw, vh);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.lineTo(p3.x, p3.y);
+          ctx.lineTo(p4.x, p4.y);
+          ctx.closePath();
+          ctx.fillStyle = color;
+          ctx.fill();
+        };
+        drawLane(tg.length, fillCol);
+        drawLane(tg.length * tg.progress, fillHot);
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 2.2 * zScale;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 2. Active Hazards (2.5D Vertical Starfall Beams & Expanding Shockwave Rings!)
+    for (const h of boss.hazards) {
+      const t = h.life / h.maxLife;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      if (h.type === 'wave') {
+        const c = AE.project(h.x, h.y, 4, cam, vw, vh);
+        ctx.globalAlpha = t * 0.95;
+        ctx.strokeStyle = h.color;
+        ctx.lineWidth = 9 * t * zScale;
+        ctx.shadowColor = h.color;
+        ctx.shadowBlur = 18 * zScale;
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, h.curR * zScale, h.curR * AE.ISO_Y * zScale, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3 * t * zScale;
+        ctx.stroke();
+      } else if (h.type === 'pillar') {
+        const base = AE.project(h.x, h.y, 2, cam, vw, vh);
+        const top = AE.project(h.x, h.y, 380, cam, vw, vh);
+        const w = h.radius * (0.4 + 0.6 * t) * zScale;
+        ctx.globalAlpha = t * 0.85;
+        ctx.fillStyle = h.color;
+        ctx.shadowColor = h.color;
+        ctx.shadowBlur = 24 * zScale;
+        ctx.fillRect(base.x - w, top.y, w * 2, base.y - top.y);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(base.x - w * 0.42, top.y, w * 0.84, base.y - top.y);
+      }
+      ctx.restore();
+    }
+  },
+};
+
+})();
+
+/* === controls.js === */
+(() => {
+// Unified Mobile-First Touch + Desktop Keyboard/Mouse Controller
+const AE = (window.AE = window.AE || {});
+
+AE.Controls = class Controls {
+  constructor(canvas, hudRoot, game) {
+    this.canvas = canvas;
+    this.hudRoot = hudRoot;
+    this.game = game;
+
+    this.keys = new Set();
+    this.moveX = 0;
+    this.moveY = 0;
+    this.moveMag = 0;
+    this.aimAngle = null;
+    this.aimActive = false;
+    this.touchMode = false;
+    this.attackHeld = false;
+
+    // Virtual joystick state (floating anchor on left half of screen)
+    this.joy = {
+      active: false,
+      pointerId: null,
+      originX: 0,
+      originY: 0,
+      knobX: 0,
+      knobY: 0,
+      maxR: 54,
+    };
+
+    this.joyBaseEl = document.getElementById('joy-base');
+    this.joyKnobEl = document.getElementById('joy-knob');
+    this.joyZoneEl = document.getElementById('joy-zone');
+
+    this._bindKeyboard();
+    this._bindMouse();
+    this._bindTouch();
+  }
+
+  _bindKeyboard() {
+    window.addEventListener('keydown', (e) => {
+      const code = e.code;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+        e.preventDefault();
+      }
+      AE.Audio.unlock();
+      this.touchMode = false;
+      this.keys.add(code);
+
+      if (e.repeat) return;
+      if (code === 'Space' || code === 'KeyJ') {
+        this.attackHeld = true;
+        this.game.onAction('attack');
+      } else if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyK') {
+        this.game.onAction('dash');
+      } else if (code === 'KeyQ' || code === 'Digit1') {
+        this.game.onAction('skill1');
+      } else if (code === 'KeyE' || code === 'Digit2') {
+        this.game.onAction('skill2');
+      } else if (code === 'KeyR' || code === 'Digit3') {
+        this.game.onAction('skill3');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+      if (e.code === 'Space' || e.code === 'KeyJ') this.attackHeld = false;
+    });
+
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.attackHeld = false;
+    });
+  }
+
+  _bindMouse() {
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return;
+      AE.Audio.unlock();
+      this.touchMode = false;
+      this._updateMouseAim(e);
+      if (e.button === 0) {
+        this.attackHeld = true;
+        this.game.onAction('attack');
+      } else if (e.button === 2) {
+        this.game.onAction('dash');
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      if (e.buttons & 1) this._updateMouseAim(e);
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'touch') return;
+      if (e.button === 0) this.attackHeld = false;
+      this.aimActive = false;
+    });
+
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  _updateMouseAim(e) {
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const p = AE.project(
+      this.game.player.x,
+      this.game.player.y,
+      this.game.player.z + 20,
+      this.game.cam,
+      this.game.vw,
+      this.game.vh
+    );
+    const dx = sx - p.x;
+    const dy = (sy - p.y) / AE.ISO_Y;
+    if (Math.hypot(dx, dy) > 8) {
+      this.aimAngle = Math.atan2(dy, dx);
+      this.aimActive = true;
+    }
+  }
+
+  _bindTouch() {
+    // Floating left-side virtual joystick using Pointer Events (clean multi-touch with action buttons!)
+    if (this.joyZoneEl) {
+      this.joyZoneEl.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        AE.Audio.unlock();
+        this.touchMode = true;
+        if (this.joy.active) return;
+        this.joy.active = true;
+        this.joy.pointerId = e.pointerId;
+        this.joy.originX = e.clientX;
+        this.joy.originY = e.clientY;
+        this.joy.knobX = 0;
+        this.joy.knobY = 0;
+        this.joyZoneEl.setPointerCapture(e.pointerId);
+        this._positionJoystickVisual(true);
+      });
+
+      this.joyZoneEl.addEventListener('pointermove', (e) => {
+        if (!this.joy.active || e.pointerId !== this.joy.pointerId) return;
+        e.preventDefault();
+        const dx = e.clientX - this.joy.originX;
+        const dy = e.clientY - this.joy.originY;
+        const dist = Math.hypot(dx, dy);
+        const clamped = Math.min(dist, this.joy.maxR);
+        const ang = Math.atan2(dy, dx);
+        this.joy.knobX = Math.cos(ang) * clamped;
+        this.joy.knobY = Math.sin(ang) * clamped;
+        this._positionJoystickVisual(true);
+      });
+
+      const endJoy = (e) => {
+        if (!this.joy.active || e.pointerId !== this.joy.pointerId) return;
+        this.joy.active = false;
+        this.joy.pointerId = null;
+        this.joy.knobX = 0;
+        this.joy.knobY = 0;
+        this._positionJoystickVisual(false);
+      };
+      this.joyZoneEl.addEventListener('pointerup', endJoy);
+      this.joyZoneEl.addEventListener('pointercancel', endJoy);
+    }
+
+    // Bind ergonomic right-thumb action buttons (works for both touch & mouse clicks!)
+    const bindBtn = (id, action, holdable = false) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        AE.Audio.unlock();
+        if (e.pointerType === 'touch') this.touchMode = true;
+        el.classList.add('pressed');
+        if (holdable) this.attackHeld = true;
+        this.game.onAction(action);
+      });
+      const up = () => {
+        el.classList.remove('pressed');
+        if (holdable) this.attackHeld = false;
+      };
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+      el.addEventListener('pointerleave', up);
+    };
+
+    bindBtn('btn-atk', 'attack', true);
+    bindBtn('btn-dash', 'dash', false);
+    bindBtn('btn-s1', 'skill1', false);
+    bindBtn('btn-s2', 'skill2', false);
+    bindBtn('btn-s3', 'skill3', false);
+  }
+
+  _positionJoystickVisual(active) {
+    if (!this.joyBaseEl || !this.joyKnobEl) return;
+    if (active) {
+      this.joyBaseEl.classList.add('active');
+      this.joyBaseEl.style.left = `${this.joy.originX}px`;
+      this.joyBaseEl.style.top = `${this.joy.originY}px`;
+      this.joyKnobEl.style.transform = `translate(${this.joy.knobX}px, ${this.joy.knobY}px)`;
+    } else {
+      this.joyBaseEl.classList.remove('active');
+      this.joyBaseEl.style.left = '';
+      this.joyBaseEl.style.top = '';
+      this.joyKnobEl.style.transform = 'translate(0px, 0px)';
+    }
+  }
+
+  update() {
+    // Compute movement vector from either virtual joystick or keyboard
+    let mx = 0;
+    let my = 0;
+
+    if (this.joy.active) {
+      mx = this.joy.knobX / this.joy.maxR;
+      my = this.joy.knobY / this.joy.maxR;
+    } else {
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) mx -= 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) mx += 1;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) my -= 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) my += 1;
+    }
+
+    const len = Math.hypot(mx, my);
+    if (len > 1) {
+      mx /= len;
+      my /= len;
+    }
+    this.moveX = mx;
+    this.moveY = my;
+    this.moveMag = Math.min(1, len);
+
+    // Continuous combo chaining when holding Attack!
+    if (this.attackHeld && this.game.running) {
+      this.game.onAction('attack');
+    }
+  }
+};
+
+})();
+
+/* === loop.js === */
+(() => {
+// Complete Action-RPG Gameplay Loop — Title Overlay, Ascension Blessing Draft, Victory & Defeat Flow
+const AE = (window.AE = window.AE || {});
+
+AE.Loop = {
+  BLESSINGS: [
+    {
+      id: 'thunder',
+      title: 'THUNDER SOVEREIGN',
+      tag: 'OFFENSE',
+      desc: '+28% Sword & Skill DMG · +12% Crit Rate',
+      color: '#c084fc',
+      apply(p) {
+        p.dmgMult *= 1.28;
+        p.critChance = Math.min(0.85, p.critChance + 0.12);
+      },
+    },
+    {
+      id: 'tempo',
+      title: 'PHANTOM TEMPO',
+      tag: 'HASTE',
+      desc: '-22% Skill & Dash Cooldowns · Instant Full Ult',
+      color: '#38bdf8',
+      apply(p) {
+        p.cdrMult *= 0.78;
+        p.ultEnergy = p.maxUlt;
+      },
+    },
+    {
+      id: 'vitality',
+      title: 'ASTRAL AEGIS',
+      tag: 'SURVIVE',
+      desc: '+35 Max HP · Full Heal · +15% DMG',
+      color: '#34d399',
+      apply(p) {
+        p.maxHp += 35;
+        p.hp = p.maxHp;
+        p.dmgMult *= 1.15;
+      },
+    },
+  ],
+
+  init(game) {
+    this.game = game;
+    this.tier = 1;
+    this.blessingsPicked = [];
+
+    // Hook boss defeat & player defeat
+    game.onBossDefeated = () => this._handleBossVictory();
+    game.onPlayerDefeated = () => this._handleDefeat();
+
+    // Pause/Reset quick button
+    const pauseBtn = document.getElementById('btn-pause');
+    if (pauseBtn) {
+      pauseBtn.addEventListener('click', () => {
+        AE.Audio.unlock();
+        if (game.running) this.showPause();
+      });
+    }
+
+    // Show clean Title overlay on launch (can be bypassed by capture script via game.startBattle())
+    this.showTitle();
+  },
+
+  startBattle(tier = 1, keepUpgrades = false) {
+    const g = this.game;
+    AE.Audio.unlock();
+    this.tier = tier;
+    const saved = keepUpgrades
+      ? { dmgMult: g.player.dmgMult, cdrMult: g.player.cdrMult, critChance: g.player.critChance, maxHp: g.player.maxHp }
+      : null;
+
+    g.vfx.clear();
+    g.player.reset();
+    if (saved) {
+      g.player.dmgMult = saved.dmgMult;
+      g.player.cdrMult = saved.cdrMult;
+      g.player.critChance = saved.critChance;
+      g.player.maxHp = saved.maxHp;
+      g.player.hp = saved.maxHp;
+    } else {
+      this.blessingsPicked = [];
+      g.stats.bossesSlain = 0;
+    }
+
+    g.boss.reset(tier);
+    g.boss.aiEnabled = true;
+    g.bossHpDisplay = g.boss.hp;
+    g.combo = 0;
+    g.comboDecay = 0;
+    g.stats.fightTime = 0;
+    g.stats.maxCombo = 0;
+    g.stats.perfectDodges = 0;
+    g.stats.totalDamage = 0;
+
+    g.running = true;
+    this._hideOverlay();
+    g.vfx.triggerCutIn(
+      tier === 1 ? 'AURELIUS AWAKENS' : `ASCENSION TIER ${tier}`,
+      'ECLIPSE SENTINEL · DUEL START',
+      '#38bdf8'
+    );
+  },
+
+  showTitle() {
+    const g = this.game;
+    g.running = false;
+    g.boss.aiEnabled = false;
+    this._showOverlay(`
+      <div class="modal-card title-card">
+        <div class="modal-eyebrow">2.5D SWORDSMAN BOSSFIGHT</div>
+        <h1 class="modal-title">ASTRAL EDGE</h1>
+        <p class="modal-sub">Chain 4-hit combos, trigger <b>Phantom Dodges</b>, and unleash 3 anime sword arts against <b>Aurelius, Eclipse Sentinel</b>.</p>
+        <div class="skill-preview-row">
+          <div class="sp-chip s1"><b>Q · BLINK</b><span>Stiletto Mark &amp; Lightning Cross-Cleave</span></div>
+          <div class="sp-chip s2"><b>E · BURST</b><span>Dual-Blade Star-Blitz &amp; Vorpal Lance</span></div>
+          <div class="sp-chip s3"><b>R · ECLIPSE</b><span>14-Cut Dimensional Omnislash Ult</span></div>
+        </div>
+        <button id="ov-start" class="modal-cta primary" type="button">ENTER THE SHRINE</button>
+        <div class="modal-footnote">Mobile Touch Joystick + Right-Thumb Arc · Desktop WASD + Mouse / Q E R</div>
+      </div>
+    `);
+    document.getElementById('ov-start')?.addEventListener('click', () => this.startBattle(1, false));
+  },
+
+  showPause() {
+    const g = this.game;
+    g.running = false;
+    this._showOverlay(`
+      <div class="modal-card compact">
+        <div class="modal-eyebrow">TIER ${this.tier} · PAUSED</div>
+        <h2 class="modal-title small">DUEL PAUSED</h2>
+        <div class="modal-btn-row">
+          <button id="ov-resume" class="modal-cta primary" type="button">RESUME</button>
+          <button id="ov-restart" class="modal-cta ghost" type="button">RESTART</button>
+        </div>
+      </div>
+    `);
+    document.getElementById('ov-resume')?.addEventListener('click', () => {
+      this._hideOverlay();
+      g.running = true;
+    });
+    document.getElementById('ov-restart')?.addEventListener('click', () => this.startBattle(1, false));
+  },
+
+  _handleBossVictory() {
+    const g = this.game;
+    g.stats.bossesSlain++;
+    AE.Audio.ultShatter();
+    g.vfx.triggerSlowMo(0.22, 0.85);
+    g.vfx.triggerFlash(0.5, '#fde047');
+    g.vfx.addRing(g.boss.x, g.boss.y, 20, 20, 360, '#fde047', 0.75, 9);
+    g.vfx.spawnSparks(g.boss.x, g.boss.y, 44, 48, '#fde047', 480);
+
+    setTimeout(() => {
+      g.running = false;
+      const rank = g.stats.maxCombo >= 35 ? 'SSS' : g.stats.maxCombo >= 24 ? 'SS' : g.stats.maxCombo >= 15 ? 'S' : 'A';
+      const cards = this.BLESSINGS.map(
+        (b) => `
+          <button class="blessing-card" data-bless="${b.id}" type="button" style="--bcol:${b.color}">
+            <span class="bl-tag">${b.tag}</span>
+            <span class="bl-title">${b.title}</span>
+            <span class="bl-desc">${b.desc}</span>
+          </button>`
+      ).join('');
+
+      this._showOverlay(`
+        <div class="modal-card victory-card">
+          <div class="modal-eyebrow gold">SENTINEL VANQUISHED · TIER ${this.tier} CLEAR</div>
+          <h2 class="modal-title small">ECLIPSE SHATTERED</h2>
+          <div class="stat-strip">
+            <div><span>TIME</span><b>${g.stats.fightTime.toFixed(1)}s</b></div>
+            <div><span>RANK</span><b style="color:#fde047">${rank}</b></div>
+            <div><span>MAX COMBO</span><b>${g.stats.maxCombo}</b></div>
+            <div><span>DODGES</span><b>${g.stats.perfectDodges}</b></div>
+          </div>
+          <div class="blessing-prompt">CHOOSE AN ASTRAL BLESSING FOR TIER ${this.tier + 1}</div>
+          <div class="blessing-grid">${cards}</div>
+        </div>
+      `);
+
+      document.querySelectorAll('[data-bless]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const b = this.BLESSINGS.find((x) => x.id === btn.dataset.bless);
+          if (b) {
+            b.apply(g.player);
+            this.blessingsPicked.push(b.title);
+          }
+          this.startBattle(this.tier + 1, true);
+        });
+      });
+    }, 900);
+  },
+
+  _handleDefeat() {
+    const g = this.game;
+    g.running = false;
+    const bossPct = Math.round((g.boss.hp / g.boss.maxHp) * 100);
+    this._showOverlay(`
+      <div class="modal-card defeat-card">
+        <div class="modal-eyebrow crimson">BLADE SHATTERED · TIER ${this.tier}</div>
+        <h2 class="modal-title small">FALLEN IN THE SHRINE</h2>
+        <div class="stat-strip">
+          <div><span>BOSS LEFT</span><b style="color:#fb7185">${bossPct}%</b></div>
+          <div><span>TIME</span><b>${g.stats.fightTime.toFixed(1)}s</b></div>
+          <div><span>MAX COMBO</span><b>${g.stats.maxCombo}</b></div>
+          <div><span>DODGES</span><b>${g.stats.perfectDodges}</b></div>
+        </div>
+        <div class="modal-btn-row">
+          <button id="ov-retry" class="modal-cta primary" type="button">REMATCH TIER ${this.tier}</button>
+          <button id="ov-reset" class="modal-cta ghost" type="button">NEW RUN</button>
+        </div>
+      </div>
+    `);
+    document.getElementById('ov-retry')?.addEventListener('click', () => this.startBattle(this.tier, true));
+    document.getElementById('ov-reset')?.addEventListener('click', () => this.startBattle(1, false));
+  },
+
+  _showOverlay(html) {
+    const ov = this.game.el.overlay;
+    if (!ov) return;
+    ov.innerHTML = html;
+    ov.classList.add('show');
+  },
+
+  _hideOverlay() {
+    const ov = this.game.el.overlay;
+    if (!ov) return;
+    ov.classList.remove('show');
+    ov.innerHTML = '';
+  },
+};
+
+})();
+
+/* === game.js === */
+(() => {
+// Main Game Loop, 2.5D Dynamic Camera, Y-Sorted Render Pipeline & HUD Synchronization
+const AE = (window.AE = window.AE || {});
+
+AE.Game = class Game {
+  constructor() {
+    this.canvas = document.getElementById('game-canvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.vw = window.innerWidth;
+    this.vh = window.innerHeight;
+
+    this.arena = new AE.Arena();
+    this.vfx = new AE.VFX();
+    this.player = new AE.Player();
+    this.boss = new AE.Boss();
+    this.controls = new AE.Controls(this.canvas, document.getElementById('hud'), this);
+
+    this.cam = {
+      x: 0,
+      y: 25,
+      zoom: 1,
+      targetZoom: 1,
+      baseZoom: 1,
+      shakeX: 0,
+      shakeY: 0,
+      shakeMag: 0,
+    };
+
+    // Match & Combo State
+    this.time = 0;
+    this.running = true;
+    this.combo = 0;
+    this.comboDecay = 0;
+    this.stats = {
+      fightTime: 0,
+      maxCombo: 0,
+      perfectDodges: 0,
+      totalDamage: 0,
+      bossesSlain: 0,
+    };
+
+    // Cache HUD DOM elements
+    this.el = {
+      bossName: document.getElementById('boss-name'),
+      bossHpFill: document.getElementById('boss-hp-fill'),
+      bossHpLag: document.getElementById('boss-hp-lag'),
+      bossHpText: document.getElementById('boss-hp-text'),
+      bossStaggerFill: document.getElementById('boss-stagger-fill'),
+      bossPhaseBadge: document.getElementById('boss-phase-badge'),
+      playerHpFill: document.getElementById('player-hp-fill'),
+      playerHpText: document.getElementById('player-hp-text'),
+      ultFill: document.getElementById('ult-fill'),
+      comboBox: document.getElementById('combo-box'),
+      comboNum: document.getElementById('combo-num'),
+      comboRank: document.getElementById('combo-rank'),
+      buffPills: document.getElementById('buff-pills'),
+      s1Btn: document.getElementById('btn-s1'),
+      s2Btn: document.getElementById('btn-s2'),
+      s3Btn: document.getElementById('btn-s3'),
+      dashBtn: document.getElementById('btn-dash'),
+      s1Cd: document.getElementById('cd-s1'),
+      s2Cd: document.getElementById('cd-s2'),
+      s3Cd: document.getElementById('cd-s3'),
+      dashCd: document.getElementById('cd-dash'),
+      s1Sub: document.getElementById('s1-sub'),
+      muteBtn: document.getElementById('btn-mute'),
+      overlay: document.getElementById('overlay'),
+    };
+
+    this.bossHpDisplay = this.boss.hp;
+
+    if (this.el.muteBtn) {
+      this.el.muteBtn.addEventListener('click', () => {
+        AE.Audio.unlock();
+        const m = AE.Audio.toggleMute();
+        this.el.muteBtn.textContent = m ? 'SFX OFF' : 'SFX ON';
+      });
+    }
+
+    this._handleResize();
+    window.addEventListener('resize', () => this._handleResize());
+
+    if (AE.Loop) AE.Loop.init(this);
+
+    this._lastTs = performance.now();
+    requestAnimationFrame((ts) => this._loop(ts));
+  }
+
+  _handleResize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.vw = window.innerWidth;
+    this.vh = window.innerHeight;
+    this.canvas.width = Math.floor(this.vw * dpr);
+    this.canvas.height = Math.floor(this.vh * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Responsive 2.5D camera zoom: fits cleanly on both portrait phones & wide desktops!
+    const minSide = Math.min(this.vw, this.vh * 1.15);
+    this.cam.baseZoom = AE.clamp(minSide / 720, 0.54, 1.18);
+    this.cam.targetZoom = this.cam.baseZoom;
+    this.cam.zoom = this.cam.baseZoom;
+  }
+
+  kickCamera(dx, dy, mag = 9) {
+    this.cam.shakeX += dx * 0.55;
+    this.cam.shakeY += dy * 0.55;
+    this.cam.shakeMag = Math.max(this.cam.shakeMag, mag);
+  }
+
+  zoomPulse(mult, dur = 0.25) {
+    this.cam.targetZoom = this.cam.baseZoom * mult;
+    this._zoomResetTimer = dur;
+  }
+
+  onAction(act) {
+    if (!this.running) return;
+    if (act === 'attack') {
+      this.player.tryAttack(this.controls, this.boss, this);
+    } else if (act === 'dash') {
+      this.player.tryDash(this.controls, this);
+    } else if (act === 'skill1' && AE.Skills) {
+      AE.Skills.triggerSkill1(this.player, this.controls, this.boss, this);
+    } else if (act === 'skill2' && AE.Skills) {
+      AE.Skills.triggerSkill2(this.player, this.controls, this.boss, this);
+    } else if (act === 'skill3' && AE.Skills) {
+      AE.Skills.triggerSkill3(this.player, this.controls, this.boss, this);
+    }
+  }
+
+  applyDamageToBoss(rawDmg, opts = {}) {
+    if (!this.boss.alive) return;
+    const dealt = this.boss.takeDamage(rawDmg, opts, this);
+    if (dealt <= 0) return;
+
+    this.stats.totalDamage += dealt;
+    this.combo++;
+    this.comboDecay = 3.8;
+    if (this.combo > this.stats.maxCombo) this.stats.maxCombo = this.combo;
+
+    if (!opts.noUltGain) {
+      this.player.ultEnergy = Math.min(this.player.maxUlt, this.player.ultEnergy + (opts.heavy ? 5.5 : 3.2));
+    }
+
+    const hitX = this.boss.x + AE.rand(-22, 22);
+    const hitY = this.boss.y + AE.rand(-16, 16);
+    const hitZ = this.boss.z + AE.rand(26, 56);
+
+    if (!opts.silent) {
+      AE.Audio.hit(opts.crit, 0.92 + Math.min(0.45, this.combo * 0.015));
+    }
+    if (opts.hitstop) {
+      this.vfx.triggerHitstop(opts.hitstop);
+    }
+    if (opts.heavy || opts.crit) {
+      this.kickCamera(Math.cos(opts.angle || 0) * 6, Math.sin(opts.angle || 0) * 6, opts.heavy ? 10 : 6);
+    }
+
+    // Impact sparks + star glint + punchy damage number
+    this.vfx.addGlint(
+      hitX,
+      hitY,
+      hitZ,
+      opts.heavy ? 48 : opts.crit ? 38 : 26,
+      '#ffffff',
+      opts.color || '#38bdf8',
+      0.16,
+      AE.rand(0, Math.PI)
+    );
+    this.vfx.spawnSparks(hitX, hitY, hitZ, opts.heavy ? 14 : 7, opts.color || '#38bdf8', opts.heavy ? 360 : 250, opts.angle, 1.5);
+    this.vfx.addDamageText(hitX, hitY, hitZ + 12, dealt, {
+      crit: opts.crit,
+      color: opts.crit ? '#fde047' : opts.color || '#f8fafc',
+      scale: opts.heavy ? 1.48 : opts.crit ? 1.28 : 1.0,
+    });
+
+    // In Milestone 1/2 sandbox mode (before AI/loop is enabled), auto-revive boss HP so players can test endlessly
+    if (!this.boss.aiEnabled && this.boss.hp <= 0) {
+      this.boss.alive = true;
+      this.boss.hp = this.boss.maxHp;
+      this.vfx.addRing(this.boss.x, this.boss.y, 14, 20, 180, '#38bdf8', 0.45, 5);
+    }
+  }
+
+  resetCombo() {
+    this.combo = 0;
+    this.comboDecay = 0;
+  }
+
+  getComboRank() {
+    if (this.combo >= 45) return { letter: 'SSS', color: '#fde047' };
+    if (this.combo >= 30) return { letter: 'SS', color: '#f43f5e' };
+    if (this.combo >= 20) return { letter: 'S', color: '#c084fc' };
+    if (this.combo >= 12) return { letter: 'A', color: '#38bdf8' };
+    if (this.combo >= 6) return { letter: 'B', color: '#34d399' };
+    return { letter: 'C', color: '#cbd5e1' };
+  }
+
+  _loop(ts) {
+    const rawDt = Math.min(0.05, (ts - this._lastTs) / 1000);
+    this._lastTs = ts;
+    if (!this.manualCapture) {
+      this.update(rawDt);
+      this.render();
+    }
+    requestAnimationFrame((t) => this._loop(t));
+  }
+
+  stepCapture(dt = 1 / 24) {
+    // Substep at 60Hz for crisp physics, then render once per GIF frame
+    const sub = 2;
+    for (let i = 0; i < sub; i++) this.update(dt / sub);
+    this.render();
+  }
+
+  update(rawDt) {
+    this.time += rawDt;
+    this.vfx.update(rawDt);
+    this.arena.update(rawDt);
+
+    if (!this.running) return;
+
+    // Effective sim dt respects hitstop freeze & Perfect Dodge / Ult time dilation!
+    const simDt = this.vfx.hitstop > 0 ? 0 : rawDt * this.vfx.timeScale;
+    this.stats.fightTime += simDt;
+
+    this.controls.update();
+    this.player.update(simDt, this.controls, this.boss, this);
+    this.boss.update(simDt, this.player, this);
+
+    if (this.player.hp <= 0 && this.running && this.onPlayerDefeated) {
+      this.onPlayerDefeated();
+      return;
+    }
+
+    // Combo decay timer
+    if (this.comboDecay > 0) {
+      this.comboDecay -= simDt;
+      if (this.comboDecay <= 0) this.combo = 0;
+    }
+
+    // Dynamic 2.5D Action Camera: smoothly frames midpoint between Swordsman & Boss
+    const focusX = this.boss.alive ? AE.lerp(this.player.x, this.boss.x, 0.36) : this.player.x;
+    const focusY = this.boss.alive ? AE.lerp(this.player.y, this.boss.y, 0.36) : this.player.y;
+    this.cam.x = AE.lerp(this.cam.x, focusX, Math.min(1, rawDt * 7.5));
+    this.cam.y = AE.lerp(this.cam.y, focusY, Math.min(1, rawDt * 7.5));
+
+    if (this._zoomResetTimer > 0) {
+      this._zoomResetTimer -= rawDt;
+      if (this._zoomResetTimer <= 0) this.cam.targetZoom = this.cam.baseZoom;
+    }
+    this.cam.zoom = AE.lerp(this.cam.zoom, this.cam.targetZoom, Math.min(1, rawDt * 8));
+
+    // Spring-damped directional screen shake
+    if (this.cam.shakeMag > 0.2) {
+      this.cam.shakeX = AE.lerp(this.cam.shakeX, AE.rand(-this.cam.shakeMag, this.cam.shakeMag), 0.65);
+      this.cam.shakeY = AE.lerp(this.cam.shakeY, AE.rand(-this.cam.shakeMag, this.cam.shakeMag), 0.65);
+      this.cam.shakeMag *= Math.pow(0.002, rawDt);
+    } else {
+      this.cam.shakeX = AE.lerp(this.cam.shakeX, 0, Math.min(1, rawDt * 24));
+      this.cam.shakeY = AE.lerp(this.cam.shakeY, 0, Math.min(1, rawDt * 24));
+      this.cam.shakeMag = 0;
+    }
+
+    this.bossHpDisplay = AE.lerp(this.bossHpDisplay, this.boss.hp, Math.min(1, rawDt * 6));
+    this._syncHud();
+  }
+
+  _syncHud() {
+    const e = this.el;
+    if (e.bossName) e.bossName.textContent = this.boss.name;
+    const hpPct = (this.boss.hp / this.boss.maxHp) * 100;
+    const lagPct = (this.bossHpDisplay / this.boss.maxHp) * 100;
+    if (e.bossHpFill) e.bossHpFill.style.width = `${hpPct}%`;
+    if (e.bossHpLag) e.bossHpLag.style.width = `${lagPct}%`;
+    if (e.bossHpText) e.bossHpText.textContent = `${Math.ceil(this.boss.hp)} / ${this.boss.maxHp}`;
+    if (e.bossStaggerFill) {
+      const stPct = this.boss.brokenTimer > 0 ? (this.boss.brokenTimer / 4.2) * 100 : (this.boss.stagger / this.boss.maxStagger) * 100;
+      e.bossStaggerFill.style.width = `${stPct}%`;
+      e.bossStaggerFill.classList.toggle('broken', this.boss.brokenTimer > 0);
+    }
+    if (e.bossPhaseBadge) {
+      e.bossPhaseBadge.textContent = this.boss.brokenTimer > 0 ? 'BROKEN' : this.boss.enraged ? 'PHASE II' : 'PHASE I';
+      e.bossPhaseBadge.classList.toggle('enraged', this.boss.enraged);
+      e.bossPhaseBadge.classList.toggle('broken', this.boss.brokenTimer > 0);
+    }
+
+    if (e.playerHpFill) e.playerHpFill.style.width = `${(this.player.hp / this.player.maxHp) * 100}%`;
+    if (e.playerHpText) e.playerHpText.textContent = `${Math.ceil(this.player.hp)} / ${this.player.maxHp}`;
+    if (e.ultFill) e.ultFill.style.width = `${(this.player.ultEnergy / this.player.maxUlt) * 100}%`;
+
+    // Combo Rank HUD
+    if (e.comboBox) {
+      e.comboBox.classList.toggle('visible', this.combo > 1);
+      if (this.combo > 1) {
+        const rank = this.getComboRank();
+        e.comboNum.textContent = `${this.combo}`;
+        e.comboRank.textContent = rank.letter;
+        e.comboRank.style.color = rank.color;
+      }
+    }
+
+    // Active status pills (Electro Infused / Phantom Counter)
+    if (e.buffPills) {
+      const pills = [];
+      if (this.player.electroInfuse > 0) {
+        pills.push(`<span class="buff-pill electro">ELECTRO BLADE ${this.player.electroInfuse.toFixed(1)}s</span>`);
+      }
+      if (this.player.perfectDodgeBuff > 0) {
+        pills.push(`<span class="buff-pill dodge">PHANTOM COUNTER</span>`);
+      }
+      e.buffPills.innerHTML = pills.join('');
+    }
+
+    // Cooldown overlays on buttons
+    const syncCd = (btn, cdEl, cd, readyExtra = true) => {
+      if (!btn || !cdEl) return;
+      if (cd > 0.05) {
+        cdEl.textContent = cd.toFixed(1);
+        cdEl.classList.add('show');
+        btn.classList.add('cooling');
+        btn.classList.remove('ready-glow');
+      } else {
+        cdEl.textContent = '';
+        cdEl.classList.remove('show');
+        btn.classList.remove('cooling');
+        btn.classList.toggle('ready-glow', readyExtra);
+      }
+    };
+    syncCd(e.dashBtn, e.dashCd, this.player.dashCd, false);
+    syncCd(e.s1Btn, e.s1Cd, this.player.stiletto ? 0 : this.player.skill1Cd, !!this.player.stiletto);
+    if (e.s1Btn) e.s1Btn.classList.toggle('recast', !!this.player.stiletto);
+    if (e.s1Sub) e.s1Sub.textContent = this.player.stiletto ? 'BLINK!' : 'MARK';
+    syncCd(e.s2Btn, e.s2Cd, this.player.skill2Cd, false);
+    const ultReady = this.player.ultEnergy >= this.player.maxUlt && this.player.skill3Cd <= 0;
+    syncCd(e.s3Btn, e.s3Cd, this.player.skill3Cd, ultReady);
+    if (e.s3Btn) e.s3Btn.classList.toggle('locked', !ultReady && this.player.skill3Cd <= 0);
+  }
+
+  render() {
+    const ctx = this.ctx;
+    const { cam, vw, vh, time } = this;
+
+    // 1. Starfield Sky Backdrop
+    this.arena.drawBackdrop(ctx, cam, vw, vh, time, this.vfx.domainDarkness, this.boss.enraged);
+
+    // 2. Floating 2.5D Octagonal Shrine Platform
+    this.arena.drawPlatform(ctx, cam, vw, vh, time, this.boss.enraged);
+
+    // 3. Domain Darkness Overlay (dramatic starry veil during Ultimate!)
+    if (this.vfx.domainDarkness > 0.02) {
+      ctx.save();
+      ctx.fillStyle = `rgba(6, 5, 22, ${this.vfx.domainDarkness * 0.68})`;
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.restore();
+    }
+
+    // 4. Floor Scars, Shockwave Rings & Boss Telegraphs
+    this.vfx.drawGroundLayer(ctx, cam, vw, vh);
+    this.boss.drawTelegraphs(ctx, cam, vw, vh);
+
+    // 5. Skill 1 Tether & Stiletto (ground-to-air marker)
+    if (this.player.stiletto && AE.Skills && AE.Skills.drawStiletto) {
+      AE.Skills.drawStiletto(this.player, ctx, cam, vw, vh, time);
+    }
+
+    // 6. Articulated Pose Afterimages
+    this.vfx.drawAfterimages(ctx, cam, vw, vh, AE.Player.drawGhost);
+
+    // 7. True 2.5D Y-Depth-Sorted World Entities (Rim Pillars + Boss + Player)
+    const items = this.arena.getDepthItems(time, this.boss.enraged);
+    items.push({
+      sortY: this.boss.y,
+      draw: (c, cm, w, h) => this.boss.draw(c, cm, w, h),
+    });
+    items.push({
+      sortY: this.player.y,
+      draw: (c, cm, w, h) => this.player.draw(c, cm, w, h),
+    });
+    items.sort((a, b) => a.sortY - b.sortY);
+    for (const it of items) it.draw(ctx, cam, vw, vh);
+
+    // 8. High-Impact Combat VFX (Slash Arcs, Thrust Lances, Lightning, Dim Cuts, Sparks)
+    this.vfx.drawCombatLayer(ctx, cam, vw, vh);
+
+    // 9. Foreground Void Embers
+    this.arena.drawForegroundEmbers(ctx, cam, vw, vh);
+
+    // 10. Screen-Space Juice (Damage Numbers, Speed Lines, Impact Flash, Cut-In Banner)
+    this.vfx.drawScreenLayer(ctx, cam, vw, vh);
+  }
+};
+
+window.addEventListener('DOMContentLoaded', () => {
+  window.game = new AE.Game();
+});
+
+})();
+  </script>
+</body>
+</html>
