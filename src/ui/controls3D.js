@@ -1,32 +1,27 @@
-// Unified Mobile-First Touch + Desktop Keyboard/Mouse Controller
-const AE = (window.AE = window.AE || {});
+// Unified Mobile-First Floating Thumbstick + Ergonomic Right-Thumb SVG Arc + Desktop WASD/Mouse
+import * as THREE from 'three';
+import { audio } from '../core/audio.js';
 
-AE.Controls = class Controls {
-  constructor(canvas, hudRoot, game) {
+export class Controls3D {
+  constructor(canvas, game) {
     this.canvas = canvas;
-    this.hudRoot = hudRoot;
     this.game = game;
 
     this.keys = new Set();
     this.moveX = 0;
-    this.moveY = 0;
+    this.moveZ = 0;
     this.moveMag = 0;
-    this.aimAngle = null;
+    this.aimYaw = null;
     this.aimActive = false;
-    this.touchMode = false;
+    this.touchMode = window.matchMedia('(pointer: coarse)').matches;
     this.attackHeld = false;
 
-    // Virtual joystick state (floating anchor on left half of screen)
-    this.joy = {
-      active: false,
-      pointerId: null,
-      originX: 0,
-      originY: 0,
-      knobX: 0,
-      knobY: 0,
-      maxR: 54,
-    };
+    this._raycaster = new THREE.Raycaster();
+    this._groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    this._hitPt = new THREE.Vector3();
+    this._ndc = new THREE.Vector2();
 
+    this.joy = { active: false, pointerId: null, originX: 0, originY: 0, knobX: 0, knobY: 0, maxR: 52 };
     this.joyBaseEl = document.getElementById('joy-base');
     this.joyKnobEl = document.getElementById('joy-knob');
     this.joyZoneEl = document.getElementById('joy-zone');
@@ -39,14 +34,12 @@ AE.Controls = class Controls {
   _bindKeyboard() {
     window.addEventListener('keydown', (e) => {
       const code = e.code;
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
-        e.preventDefault();
-      }
-      AE.Audio.unlock();
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) e.preventDefault();
+      audio.unlock();
       this.touchMode = false;
       this.keys.add(code);
-
       if (e.repeat) return;
+
       if (code === 'Space' || code === 'KeyJ') {
         this.attackHeld = true;
         this.game.onAction('attack');
@@ -58,6 +51,8 @@ AE.Controls = class Controls {
         this.game.onAction('skill2');
       } else if (code === 'KeyR' || code === 'Digit3') {
         this.game.onAction('skill3');
+      } else if (code === 'Escape') {
+        this.game.togglePause();
       }
     });
 
@@ -75,7 +70,7 @@ AE.Controls = class Controls {
   _bindMouse() {
     this.canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') return;
-      AE.Audio.unlock();
+      audio.unlock();
       this.touchMode = false;
       this._updateMouseAim(e);
       if (e.button === 0) {
@@ -102,30 +97,24 @@ AE.Controls = class Controls {
 
   _updateMouseAim(e) {
     const rect = this.canvas.getBoundingClientRect();
-    const sx = e.clientX - rect.left;
-    const sy = e.clientY - rect.top;
-    const p = AE.project(
-      this.game.player.x,
-      this.game.player.y,
-      this.game.player.z + 20,
-      this.game.cam,
-      this.game.vw,
-      this.game.vh
-    );
-    const dx = sx - p.x;
-    const dy = (sy - p.y) / AE.ISO_Y;
-    if (Math.hypot(dx, dy) > 8) {
-      this.aimAngle = Math.atan2(dy, dx);
-      this.aimActive = true;
+    this._ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    this._ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    this._raycaster.setFromCamera(this._ndc, this.game.camera);
+    if (this._raycaster.ray.intersectPlane(this._groundPlane, this._hitPt)) {
+      const dx = this._hitPt.x - this.game.player.x;
+      const dz = this._hitPt.z - this.game.player.z;
+      if (Math.hypot(dx, dz) > 0.3) {
+        this.aimYaw = Math.atan2(dx, dz);
+        this.aimActive = true;
+      }
     }
   }
 
   _bindTouch() {
-    // Floating left-side virtual joystick using Pointer Events (clean multi-touch with action buttons!)
     if (this.joyZoneEl) {
       this.joyZoneEl.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        AE.Audio.unlock();
+        audio.unlock();
         this.touchMode = true;
         if (this.joy.active) return;
         this.joy.active = true;
@@ -135,7 +124,7 @@ AE.Controls = class Controls {
         this.joy.knobX = 0;
         this.joy.knobY = 0;
         this.joyZoneEl.setPointerCapture(e.pointerId);
-        this._positionJoystickVisual(true);
+        this._syncJoyVisual(true);
       });
 
       this.joyZoneEl.addEventListener('pointermove', (e) => {
@@ -143,34 +132,33 @@ AE.Controls = class Controls {
         e.preventDefault();
         const dx = e.clientX - this.joy.originX;
         const dy = e.clientY - this.joy.originY;
-        const dist = Math.hypot(dx, dy);
-        const clamped = Math.min(dist, this.joy.maxR);
-        const ang = Math.atan2(dy, dx);
-        this.joy.knobX = Math.cos(ang) * clamped;
-        this.joy.knobY = Math.sin(ang) * clamped;
-        this._positionJoystickVisual(true);
+        const d = Math.hypot(dx, dy);
+        const cl = Math.min(d, this.joy.maxR);
+        const a = Math.atan2(dy, dx);
+        this.joy.knobX = Math.cos(a) * cl;
+        this.joy.knobY = Math.sin(a) * cl;
+        this._syncJoyVisual(true);
       });
 
-      const endJoy = (e) => {
+      const end = (e) => {
         if (!this.joy.active || e.pointerId !== this.joy.pointerId) return;
         this.joy.active = false;
         this.joy.pointerId = null;
         this.joy.knobX = 0;
         this.joy.knobY = 0;
-        this._positionJoystickVisual(false);
+        this._syncJoyVisual(false);
       };
-      this.joyZoneEl.addEventListener('pointerup', endJoy);
-      this.joyZoneEl.addEventListener('pointercancel', endJoy);
+      this.joyZoneEl.addEventListener('pointerup', end);
+      this.joyZoneEl.addEventListener('pointercancel', end);
     }
 
-    // Bind ergonomic right-thumb action buttons (works for both touch & mouse clicks!)
-    const bindBtn = (id, action, holdable = false) => {
+    const bind = (id, action, holdable = false) => {
       const el = document.getElementById(id);
       if (!el) return;
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        AE.Audio.unlock();
+        audio.unlock();
         if (e.pointerType === 'touch') this.touchMode = true;
         el.classList.add('pressed');
         if (holdable) this.attackHeld = true;
@@ -185,14 +173,14 @@ AE.Controls = class Controls {
       el.addEventListener('pointerleave', up);
     };
 
-    bindBtn('btn-atk', 'attack', true);
-    bindBtn('btn-dash', 'dash', false);
-    bindBtn('btn-s1', 'skill1', false);
-    bindBtn('btn-s2', 'skill2', false);
-    bindBtn('btn-s3', 'skill3', false);
+    bind('btn-atk', 'attack', true);
+    bind('btn-dash', 'dash', false);
+    bind('btn-s1', 'skill1', false);
+    bind('btn-s2', 'skill2', false);
+    bind('btn-s3', 'skill3', false);
   }
 
-  _positionJoystickVisual(active) {
+  _syncJoyVisual(active) {
     if (!this.joyBaseEl || !this.joyKnobEl) return;
     if (active) {
       this.joyBaseEl.classList.add('active');
@@ -208,32 +196,29 @@ AE.Controls = class Controls {
   }
 
   update() {
-    // Compute movement vector from either virtual joystick or keyboard
     let mx = 0;
-    let my = 0;
-
+    let mz = 0;
     if (this.joy.active) {
       mx = this.joy.knobX / this.joy.maxR;
-      my = this.joy.knobY / this.joy.maxR;
+      mz = this.joy.knobY / this.joy.maxR;
     } else {
       if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) mx -= 1;
       if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) mx += 1;
-      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) my -= 1;
-      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) my += 1;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) mz -= 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) mz += 1;
     }
 
-    const len = Math.hypot(mx, my);
+    const len = Math.hypot(mx, mz);
     if (len > 1) {
       mx /= len;
-      my /= len;
+      mz /= len;
     }
     this.moveX = mx;
-    this.moveY = my;
+    this.moveZ = mz;
     this.moveMag = Math.min(1, len);
 
-    // Continuous combo chaining when holding Attack!
     if (this.attackHeld && this.game.running) {
       this.game.onAction('attack');
     }
   }
-};
+}

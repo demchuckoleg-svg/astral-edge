@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Astral Edge — 3D Anime Swordsman Bossfight</title>
+  <script type="module" crossorigin src="./assets/index-Dg5cZ0d5.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CtqkwuBV.css">
+</head>
+<body>
+  <canvas id="gl-canvas"></canvas>
+  <canvas id="fx-canvas"></canvas>
+  <div id="letterbox-top" class="letterbox top"></div>
+  <div id="letterbox-bot" class="letterbox bot"></div>
+
+  <div id="hud">
+    <!-- Sleek Beveled Top Boss Bar -->
+    <div class="boss-hud">
+      <div class="boss-meta">
+        <span id="boss-phase-pip" class="phase-pip"></span>
+        <span id="boss-name">AURELIUS, ECLIPSE SENTINEL</span>
+      </div>
+      <div class="boss-hp-shell">
+        <div id="boss-hp-lag"></div>
+        <div id="boss-hp-fill"></div>
+      </div>
+      <div class="boss-guard-shell">
+        <div id="boss-stagger-fill"></div>
+      </div>
+    </div>
+
+    <!-- Compact Icon-Only Top-Right Tools + Stylish Combo Counter -->
+    <div class="top-right-hud">
+      <div class="icon-tools">
+        <button id="btn-pause" class="icon-pill" type="button" aria-label="Pause">
+          <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.2"/><rect x="14" y="4" width="4" height="16" rx="1.2"/></svg>
+        </button>
+        <button id="btn-mute" class="icon-pill" type="button" aria-label="Toggle Sound">
+          <svg id="ico-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.5a9 9 0 0 1 0 13"/></svg>
+          <svg id="ico-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:none"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>
+        </button>
+      </div>
+      <div id="combo-box">
+        <div id="combo-rank">S</div>
+        <div class="combo-count"><span id="combo-num">0</span></div>
+      </div>
+    </div>
+
+    <!-- Minimal Player HP Bar + Icon Buff Pills -->
+    <div class="player-hud">
+      <div id="buff-icons" class="buff-icons"></div>
+      <div class="hp-shell">
+        <div id="player-hp-fill"></div>
+      </div>
+    </div>
+
+    <!-- Floating Left Mobile Thumbstick -->
+    <div id="joy-zone">
+      <div id="joy-base">
+        <div id="joy-knob"></div>
+      </div>
+    </div>
+
+    <!-- Zero-Clutter Sculpted Right-Thumb SVG Emblem Arc -->
+    <div class="action-arc">
+      <!-- Skill 1: Stellar Blink (Lightning Stiletto Emblem) -->
+      <button id="btn-s1" class="orb-btn" type="button" aria-label="Stellar Blink">
+        <svg class="ring-svg" viewBox="0 0 64 64">
+          <circle class="ring-bg" cx="32" cy="32" r="29" />
+          <circle id="ring-s1" class="ring-val" cx="32" cy="32" r="29" stroke-dasharray="182.2" stroke-dashoffset="0" />
+        </svg>
+        <svg class="btn-ico" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 3L20 12L29 16L20 20L16 29L12 20L3 16L12 12Z" fill="rgba(216,180,254,0.2)"/>
+          <path d="M17.5 8L12.5 16.5H17L14.5 24" stroke="#ffffff" stroke-width="2"/>
+        </svg>
+        <span class="key-dot">Q</span>
+        <span id="cd-s1" class="cd-num"></span>
+      </button>
+
+      <!-- Skill 2: Starburst Waltz (Dual Crossed Blades Emblem) -->
+      <button id="btn-s2" class="orb-btn" type="button" aria-label="Starburst Waltz">
+        <svg class="ring-svg" viewBox="0 0 64 64">
+          <circle class="ring-bg" cx="32" cy="32" r="29" />
+          <circle id="ring-s2" class="ring-val" cx="32" cy="32" r="29" stroke-dasharray="182.2" stroke-dashoffset="0" />
+        </svg>
+        <svg class="btn-ico" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+          <path d="M6 26L25 7M20 7H25V12"/>
+          <path d="M26 26L7 7M12 7H7V12" stroke="#f43f5e"/>
+          <circle cx="16" cy="16" r="2.2" fill="#ffffff" stroke="none"/>
+        </svg>
+        <span class="key-dot">E</span>
+        <span id="cd-s2" class="cd-num"></span>
+      </button>
+
+      <!-- Skill 3 (Ult): Starward Eclipse (Eclipse Crescent + Radial Ult Energy Ring) -->
+      <button id="btn-s3" class="orb-btn" type="button" aria-label="Starward Eclipse">
+        <svg class="ring-svg" viewBox="0 0 64 64">
+          <circle class="ring-bg" cx="32" cy="32" r="29" />
+          <circle id="ring-s3" class="ring-val" cx="32" cy="32" r="29" stroke-dasharray="182.2" stroke-dashoffset="0" />
+        </svg>
+        <svg class="btn-ico" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+          <path d="M22 18.5A8 8 0 1 1 13.5 10a6.5 6.5 0 0 0 8.5 8.5z" fill="rgba(253,224,71,0.28)"/>
+          <path d="M5 24L27 8" stroke="#ffffff" stroke-width="2.3"/>
+          <path d="M22 5L23.2 8.2L26.5 9.3L23.2 10.4L22 13.5L20.8 10.4L17.5 9.3L20.8 8.2Z" fill="#fde047" stroke="none"/>
+        </svg>
+        <span class="key-dot">R</span>
+        <span id="cd-s3" class="cd-num"></span>
+      </button>
+
+      <!-- Dash (Wind Chevron Emblem) -->
+      <button id="btn-dash" class="orb-btn" type="button" aria-label="Dash">
+        <svg class="ring-svg" viewBox="0 0 64 64">
+          <circle class="ring-bg" cx="32" cy="32" r="29" />
+          <circle id="ring-dash" class="ring-val" cx="32" cy="32" r="29" stroke-dasharray="182.2" stroke-dashoffset="0" />
+        </svg>
+        <svg class="btn-ico" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 22L15 16L7 10"/>
+          <path d="M16 22L24 16L16 10" stroke="#ffffff"/>
+        </svg>
+        <span class="key-dot">⇧</span>
+        <span id="cd-dash" class="cd-num"></span>
+      </button>
+
+      <!-- Primary Attack (Sweeping Astral Katana Emblem) -->
+      <button id="btn-atk" class="orb-btn" type="button" aria-label="Slash">
+        <svg class="ring-svg" viewBox="0 0 64 64">
+          <circle class="ring-bg" cx="32" cy="32" r="29" />
+          <circle class="ring-val" cx="32" cy="32" r="29" stroke-dasharray="182.2" stroke-dashoffset="0" style="opacity:0.7" />
+        </svg>
+        <svg class="btn-ico" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 25L24 6C26 11 23 18 15 23" fill="rgba(125,211,252,0.22)"/>
+          <path d="M7 25L25 7" stroke="#ffffff" stroke-width="2.5"/>
+          <path d="M9 19L13 23"/>
+        </svg>
+        <span class="key-dot">␣</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="overlay"></div>
+
+</body>
+</html>

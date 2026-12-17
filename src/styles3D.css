@@ -1,0 +1,821 @@
+/* Astral Edge 3D — Sleek Icon-Driven Action-RPG HUD (Zero Text Clutter, Genshin / Wuthering Waves Inspired) */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #050711;
+  color: #f8fafc;
+  font-family: "Rajdhani", "Segoe UI", system-ui, -apple-system, sans-serif;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+#gl-canvas,
+#fx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#fx-canvas {
+  pointer-events: none;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+#hud.cinematic {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.letterbox {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 11vh;
+  background: #03040a;
+  z-index: 20;
+  pointer-events: none;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.letterbox.top {
+  top: 0;
+  transform: translateY(-100%);
+  border-bottom: 1px solid rgba(192, 132, 252, 0.35);
+}
+
+.letterbox.bot {
+  bottom: 0;
+  transform: translateY(100%);
+  border-top: 1px solid rgba(192, 132, 252, 0.35);
+}
+
+.letterbox.show {
+  transform: translateY(0);
+}
+
+/* =========================================================================
+   TOP BOSS BAR — Razor-Beveled Minimal Action-RPG Frame (Zero Clutter)
+   ========================================================================= */
+.boss-hud {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top, 14px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - 124px));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.boss-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.phase-pip {
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  background: #f59e0b;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.85);
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+  flex-shrink: 0;
+}
+
+.phase-pip.enraged {
+  background: #fb7185;
+  box-shadow: 0 0 14px #fb7185;
+}
+
+.phase-pip.broken {
+  background: #fde047;
+  box-shadow: 0 0 14px #fde047;
+}
+
+#boss-name {
+  font-size: clamp(11px, 2.2vw, 13px);
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: rgba(248, 250, 252, 0.94);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.boss-hp-shell {
+  position: relative;
+  height: 10px;
+  background: rgba(8, 11, 22, 0.82);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+}
+
+#boss-hp-lag {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: rgba(254, 249, 195, 0.82);
+}
+
+#boss-hp-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: linear-gradient(90deg, #be123c 0%, #f43f5e 45%, #f59e0b 100%);
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.55);
+}
+
+.boss-guard-shell {
+  width: 72%;
+  margin: 0 auto;
+  height: 3.5px;
+  background: rgba(15, 23, 42, 0.72);
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  overflow: hidden;
+}
+
+#boss-stagger-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #38bdf8, #e0f2fe);
+}
+
+#boss-stagger-fill.broken {
+  background: #fde047;
+  box-shadow: 0 0 10px #fde047;
+}
+
+/* =========================================================================
+   TOP-RIGHT COMPACT ICON CONTROLS + STYLISH COMBO RANK
+   ========================================================================= */
+.top-right-hud {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 12px));
+  right: max(12px, env(safe-area-inset-right, 12px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.icon-tools {
+  display: flex;
+  gap: 8px;
+}
+
+.icon-pill {
+  pointer-events: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(12, 17, 32, 0.68);
+  border: 1px solid rgba(186, 230, 253, 0.25);
+  backdrop-filter: blur(8px);
+  color: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.icon-pill svg {
+  width: 16px;
+  height: 16px;
+}
+
+.icon-pill:active {
+  transform: scale(0.9);
+  border-color: #7dd3fc;
+}
+
+#combo-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  opacity: 0;
+  transform: translateX(16px) scale(0.9);
+  transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#combo-box.visible {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+}
+
+#combo-rank {
+  font-size: clamp(32px, 6.5vw, 48px);
+  font-weight: 900;
+  line-height: 0.85;
+  font-style: italic;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
+}
+
+.combo-count {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: rgba(241, 245, 249, 0.9);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+
+/* =========================================================================
+   PLAYER VITALS — Slim Tapered HP Bar + Icon-Only Buff Badges
+   ========================================================================= */
+.player-hud {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom, 18px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(240px, 42vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.buff-icons {
+  display: flex;
+  gap: 7px;
+  min-height: 22px;
+}
+
+.buff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(10, 14, 28, 0.82);
+  backdrop-filter: blur(6px);
+}
+
+.buff-chip svg {
+  width: 12px;
+  height: 12px;
+}
+
+.buff-chip.electro {
+  color: #e9d5ff;
+  border: 1px solid rgba(192, 132, 252, 0.8);
+  box-shadow: 0 0 12px rgba(192, 132, 252, 0.45);
+}
+
+.buff-chip.dodge {
+  color: #fef08a;
+  border: 1px solid rgba(253, 224, 71, 0.85);
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.45);
+}
+
+.hp-shell {
+  width: 100%;
+  height: 8px;
+  background: rgba(8, 12, 24, 0.82);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+#player-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #10b981, #5eead4);
+  transition: width 0.14s ease;
+}
+
+/* =========================================================================
+   FLOATING LEFT MOBILE THUMBSTICK (Sleek Glass Ring)
+   ========================================================================= */
+#joy-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 44vw;
+  height: 54vh;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+#joy-base {
+  position: fixed;
+  left: max(74px, calc(env(safe-area-inset-left, 16px) + 60px));
+  bottom: max(76px, calc(env(safe-area-inset-bottom, 16px) + 60px));
+  width: 108px;
+  height: 108px;
+  margin-left: -54px;
+  margin-top: -54px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.18), rgba(15, 23, 42, 0.44));
+  border: 1.5px solid rgba(186, 230, 253, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0.55;
+  transition: opacity 0.14s ease, border-color 0.14s ease;
+}
+
+#joy-base.active {
+  bottom: auto;
+  opacity: 0.96;
+  border-color: rgba(103, 232, 249, 0.82);
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.28);
+}
+
+#joy-knob {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.92), rgba(56, 189, 248, 0.78));
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.65);
+}
+
+/* =========================================================================
+   ERGONOMIC RIGHT-THUMB SVG EMBLEM ARC (Zero Text Clutter!)
+   ========================================================================= */
+.action-arc {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right, 18px));
+  bottom: max(18px, env(safe-area-inset-bottom, 18px));
+  width: 218px;
+  height: 208px;
+  pointer-events: none;
+}
+
+.orb-btn {
+  position: absolute;
+  pointer-events: auto;
+  border-radius: 50%;
+  border: none;
+  background: radial-gradient(circle at 35% 28%, rgba(30, 41, 59, 0.76), rgba(9, 13, 26, 0.88));
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.16);
+  transition: transform 0.08s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.orb-btn .btn-ico {
+  width: 48%;
+  height: 48%;
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 0 8px currentColor);
+}
+
+.orb-btn .ring-svg {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.orb-btn .ring-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 2.8;
+}
+
+.orb-btn .ring-val {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.06s linear;
+}
+
+.orb-btn .key-dot {
+  position: absolute;
+  bottom: -4px;
+  right: -2px;
+  font-size: 9px;
+  font-weight: 800;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(8, 12, 24, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+}
+
+.orb-btn .cd-num {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(5, 8, 18, 0.72);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+  z-index: 3;
+}
+
+.orb-btn .cd-num.show {
+  display: flex;
+}
+
+.orb-btn.pressed {
+  transform: scale(0.88);
+}
+
+.orb-btn.cooling {
+  filter: saturate(0.35);
+}
+
+.orb-btn.recast {
+  box-shadow: 0 0 26px rgba(217, 70, 239, 0.85), inset 0 0 16px rgba(217, 70, 239, 0.35);
+  animation: pulseOrb 0.9s infinite alternate;
+}
+
+.orb-btn.ult-ready {
+  box-shadow: 0 0 28px rgba(253, 224, 71, 0.8), inset 0 0 16px rgba(253, 224, 71, 0.3);
+  animation: pulseOrb 1.05s infinite alternate;
+}
+
+.orb-btn.ult-charging {
+  opacity: 0.72;
+}
+
+@keyframes pulseOrb {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}
+
+/* Primary Slash — large thumb-natural bottom right */
+#btn-atk {
+  width: 82px;
+  height: 82px;
+  right: 2px;
+  bottom: 2px;
+  color: #7dd3fc;
+  background: radial-gradient(circle at 32% 26%, rgba(14, 116, 144, 0.78), rgba(10, 16, 32, 0.92));
+}
+
+/* Dash — left of Attack */
+#btn-dash {
+  width: 58px;
+  height: 58px;
+  right: 98px;
+  bottom: 8px;
+  color: #67e8f9;
+}
+
+/* Skill 1 (Stellar Blink) — lower-left arc */
+#btn-s1 {
+  width: 60px;
+  height: 60px;
+  right: 146px;
+  bottom: 72px;
+  color: #d8b4fe;
+}
+
+/* Skill 2 (Starburst Waltz) — upper-left diagonal */
+#btn-s2 {
+  width: 60px;
+  height: 60px;
+  right: 88px;
+  bottom: 126px;
+  color: #38bdf8;
+}
+
+/* Skill 3 (Starward Eclipse Ult) — above Attack */
+#btn-s3 {
+  width: 66px;
+  height: 66px;
+  right: 10px;
+  bottom: 112px;
+  color: #fde047;
+}
+
+/* =========================================================================
+   MOBILE RESPONSIVE ADJUSTMENTS (Portrait & Landscape Phone!)
+   ========================================================================= */
+@media (pointer: coarse) {
+  .orb-btn .key-dot {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .boss-hud {
+    top: max(12px, env(safe-area-inset-top, 12px));
+    left: 14px;
+    transform: none;
+    width: calc(100vw - 112px);
+  }
+  .boss-meta {
+    justify-content: flex-start;
+  }
+  .boss-guard-shell {
+    margin: 0;
+  }
+  .player-hud {
+    bottom: auto;
+    top: max(54px, calc(env(safe-area-inset-top, 12px) + 44px));
+    left: 14px;
+    transform: none;
+    width: min(156px, 44vw);
+    align-items: flex-start;
+  }
+  .orb-btn .key-dot {
+    display: none;
+  }
+  .action-arc {
+    transform: scale(0.92);
+    transform-origin: bottom right;
+  }
+}
+
+@media (max-width: 430px) {
+  .action-arc {
+    transform: scale(0.85);
+  }
+  #joy-base {
+    width: 96px;
+    height: 96px;
+    margin-left: -48px;
+    margin-top: -48px;
+  }
+}
+
+/* =========================================================================
+   MINIMAL THEATRICAL MODALS (Title / Pause / Victory / Defeat)
+   ========================================================================= */
+#overlay {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 6, 15, 0.56);
+  backdrop-filter: blur(8px);
+  z-index: 30;
+  pointer-events: auto;
+  padding: 18px;
+}
+
+#overlay.show {
+  display: flex;
+}
+
+.game-modal {
+  width: min(420px, 100%);
+  background: linear-gradient(165deg, rgba(19, 27, 48, 0.9), rgba(8, 12, 24, 0.94));
+  border: 1px solid rgba(186, 230, 253, 0.24);
+  border-radius: 16px;
+  padding: 26px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
+}
+
+.game-modal.compact {
+  width: min(310px, 100%);
+}
+
+.emblem-crest svg {
+  width: 56px;
+  height: 56px;
+  filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.65));
+}
+
+.game-title {
+  font-size: clamp(28px, 7.5vw, 42px);
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  color: #ffffff;
+  text-shadow: 0 0 26px rgba(56, 189, 248, 0.55);
+}
+
+.title-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 68%;
+}
+
+.title-divider span {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(125, 211, 252, 0.6), transparent);
+}
+
+.title-divider i {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: #fde047;
+  box-shadow: 0 0 10px #fde047;
+}
+
+.title-arts {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.art-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.art-badge span {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.art-badge.b1 { color: #d8b4fe; border-color: rgba(192, 132, 252, 0.45); }
+.art-badge.b2 { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); }
+.art-badge.b3 { color: #fde047; border-color: rgba(253, 224, 71, 0.45); }
+
+.modal-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  color: #7dd3fc;
+}
+
+.modal-kicker.gold { color: #fde047; }
+.modal-kicker.crimson { color: #fb7185; }
+
+.modal-head {
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+}
+
+.stat-pills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+  background: rgba(6, 9, 20, 0.72);
+  border-radius: 10px;
+  padding: 10px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.stat-pills div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-pills b {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.stat-pills span {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #94a3b8;
+}
+
+.sigil-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.sigil-card {
+  background: rgba(12, 18, 34, 0.88);
+  border: 1px solid color-mix(in srgb, var(--sc) 48%, transparent);
+  border-radius: 12px;
+  padding: 12px 6px;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.sigil-card:hover,
+.sigil-card:active {
+  transform: translateY(-2px);
+  border-color: var(--sc);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--sc) 35%, transparent);
+}
+
+.sigil-icon {
+  width: 28px;
+  height: 28px;
+  color: var(--sc);
+}
+
+.sigil-name {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.sigil-stat {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.pill-toggle {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  color: #bae6fd;
+  padding: 7px 14px;
+  border-radius: 99px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+}
+
+.cta-row {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  justify-content: center;
+}
+
+.cta-btn {
+  padding: 12px 32px;
+  border-radius: 99px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.1s ease;
+}
+
+.cta-btn:active {
+  transform: scale(0.94);
+}
+
+.cta-btn.primary {
+  background: linear-gradient(135deg, #0284c7, #38bdf8);
+  color: #051122;
+  box-shadow: 0 8px 26px rgba(56, 189, 248, 0.45);
+}
+
+.cta-btn.ghost {
+  background: rgba(30, 41, 59, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  color: #e2e8f0;
+  padding: 12px 22px;
+}
